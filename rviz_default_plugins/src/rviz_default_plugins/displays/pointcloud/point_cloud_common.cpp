@@ -28,6 +28,7 @@
  */
 
 #include "rviz_default_plugins/displays/pointcloud/point_cloud_common.hpp"
+#include "rviz_default_plugins/displays/latency_log.hpp"
 
 #include <algorithm>
 #include <cstring>
@@ -416,6 +417,7 @@ void PointCloudCommon::insertNewClouds(float point_decay_time, const rclcpp::Tim
       }
       cloud_info->cloud_->setRenderMode(mode);
       drawCloud(cloud_info);
+      logLatency("cloud", cloud_info->message_->header.stamp);
       cloud_info->cloud_->setAlpha(alpha_property_->getFloat(), per_point_alpha);
       cloud_info->cloud_->setDimensions(size, size, size);
       cloud_info->cloud_->setAutoSize(auto_size_);

@@ -57,6 +57,7 @@
 #include "rviz_default_plugins/displays/image/ros_image_texture.hpp"
 #include "rviz_default_plugins/displays/image/image_display.hpp"
 #include "hidden_panel.hpp"
+#include "rviz_default_plugins/displays/latency_log.hpp"
 #include "image_downsample_property.hpp"
 #include "rviz_default_plugins/displays/image/ros_image_texture_iface.hpp"
 
@@ -183,7 +184,11 @@ void ImageDisplay::update(float wall_dt, float ros_dt)
   }
   try {
     downsample_property_->apply(*texture_, *render_panel_);
-    texture_->update();
+    if (texture_->update()) {
+      if (auto image = texture_->getImage()) {
+        logLatency("image", image->header.stamp);
+      }
+    }
 
     // make sure the aspect ratio of the image is preserved
     float win_width = render_panel_->width();
