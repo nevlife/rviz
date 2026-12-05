@@ -33,7 +33,9 @@
 #include <algorithm>
 #include <cassert>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
+#include <string>
 #include <limits>
 #include <memory>
 #include <sstream>
@@ -252,12 +254,84 @@ Ogre::MaterialPtr PointCloud::getMaterialForRenderMode(RenderMode mode)
   }
 }
 
+// RVIZ_POINT_CLOUD_SHARED_MATERIALS=1: every cloud uses one material per style and blending mode
+// (ros2/rviz#1903, extended to the GPU materials) instead of cloning its own. Off by default.
+static bool sharedMaterials()
+{
+  static const bool on = [] {
+      const char * value = std::getenv("RVIZ_POINT_CLOUD_SHARED_MATERIALS");
+      return value != nullptr && std::string(value) == "1";
+    }();
+  return on;
+}
+
+void setAlphaBlending(const Ogre::MaterialPtr & mat);
+void setReplace(const Ogre::MaterialPtr & mat);
+
+// The shared materials differ only in blending; size, alpha, highlight and pick colour are custom
+// parameters of each renderable. Never change them for one cloud. They live as long as the
+// MaterialManager.
+static Ogre::MaterialPtr sharedMaterial(const std::string & base_name, bool alpha_blending)
+{
+  const std::string name = base_name + (alpha_blending ? "/AlphaBlended" : "/Opaque");
+  auto & manager = Ogre::MaterialManager::getSingleton();
+  Ogre::MaterialPtr material = manager.getByName(name);
+  if (!material) {
+    material = manager.getByName(base_name)->clone(name);
+    material->load();
+    if (alpha_blending) {
+      setAlphaBlending(material);
+    } else {
+      setReplace(material);
+    }
+  }
+  return material;
+}
+
+void PointCloud::useSharedMaterials(bool alpha_blending)
+{
+  point_material_ = sharedMaterial("rviz/PointCloudPoint", alpha_blending);
+  square_material_ = sharedMaterial("rviz/PointCloudSquare", alpha_blending);
+  flat_square_material_ = sharedMaterial("rviz/PointCloudFlatSquare", alpha_blending);
+  sphere_material_ = sharedMaterial("rviz/PointCloudSphere", alpha_blending);
+  tile_material_ = sharedMaterial("rviz/PointCloudTile", alpha_blending);
+  box_material_ = sharedMaterial("rviz/PointCloudBox", alpha_blending);
+  depth_fade_point_material_ = sharedMaterial("rviz/PointCloudDepthFadePoint", alpha_blending);
+  if (gpu_point_material_) {
+    gpu_point_material_ = sharedMaterial(gpuMaterialName(RM_POINTS), alpha_blending);
+    gpu_square_material_ = sharedMaterial(gpuMaterialName(RM_SQUARES), alpha_blending);
+    gpu_flat_square_material_ = sharedMaterial(gpuMaterialName(RM_FLAT_SQUARES), alpha_blending);
+    gpu_sphere_material_ = sharedMaterial(gpuMaterialName(RM_SPHERES), alpha_blending);
+    gpu_depth_fade_point_material_ =
+      sharedMaterial(gpuMaterialName(RM_DEPTH_FADE_POINTS), alpha_blending);
+  }
+  if (current_material_) {
+    current_material_ = getMaterialForRenderMode(render_mode_);
+    for (auto & renderable : renderables_) {
+      renderable->setMaterial(
+        renderable == gpu_renderable_ ? getGpuMaterial(render_mode_) : current_material_);
+    }
+  }
+}
+
 PointCloud::PointCloud()
 : point_count_(0),
   common_direction_(Ogre::Vector3::NEGATIVE_UNIT_Z),
   common_up_vector_(Ogre::Vector3::UNIT_Y),
   color_by_index_(false),
   current_mode_supports_geometry_shader_(false)
+{
+  if (!sharedMaterials()) {
+    cloneMaterials();
+  }
+  setAlpha(1.0f);
+  setRenderMode(RM_SPHERES);
+  setDimensions(0.01f, 0.01f, 0.01f);
+
+  clear();
+}
+
+void PointCloud::cloneMaterials()
 {
   std::stringstream ss;
   static int count = 0;
@@ -288,12 +362,6 @@ PointCloud::PointCloud()
   tile_material_->load();
   box_material_->load();
   depth_fade_point_material_->load();
-
-  setAlpha(1.0f);
-  setRenderMode(RM_SPHERES);
-  setDimensions(0.01f, 0.01f, 0.01f);
-
-  clear();
 }
 
 static void removeMaterial(Ogre::MaterialPtr & material)
@@ -305,6 +373,9 @@ static void removeMaterial(Ogre::MaterialPtr & material)
 PointCloud::~PointCloud()
 {
   clear();
+  if (sharedMaterials()) {
+    return;
+  }
 
   point_material_->unload();
   square_material_->unload();
@@ -518,12 +589,15 @@ void PointCloud::setAlpha(float alpha, bool per_point_alpha)
   per_point_alpha_ = per_point_alpha;
 
   const bool blend = alpha < rviz_rendering::unit_alpha_threshold || per_point_alpha;
+  if (sharedMaterials()) {
+    useSharedMaterials(blend);
+  }
   for (auto material : {&point_material_, &square_material_, &flat_square_material_,
       &sphere_material_, &tile_material_, &box_material_, &depth_fade_point_material_,
       &gpu_point_material_, &gpu_square_material_, &gpu_flat_square_material_,
       &gpu_sphere_material_, &gpu_depth_fade_point_material_})
   {
-    if (!*material) {
+    if (!*material || sharedMaterials()) {
       continue;
     }
     if (blend) {
@@ -923,6 +997,12 @@ bool PointCloud::supportsGpuPoints(RenderMode mode)
 void PointCloud::createGpuMaterials()
 {
   if (gpu_point_material_) {
+    return;
+  }
+  if (sharedMaterials()) {
+    // Any non-null pointer makes useSharedMaterials() fill in all five.
+    gpu_point_material_ = sharedMaterial(gpuMaterialName(RM_POINTS), false);
+    setAlpha(alpha_, per_point_alpha_);
     return;
   }
   static int count = 0;

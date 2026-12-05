@@ -32,6 +32,7 @@
 
 #include <cmath>
 #include <cstddef>
+#include <cstdlib>
 #include <cstring>
 #include <limits>
 #include <memory>
@@ -44,9 +45,11 @@
 #include <QTimer>  // NOLINT
 #include <QWidget>  // NOLINT
 
+#include <OgrePass.h>
 #include <OgreRoot.h>
 #include <OgreSceneManager.h>
 #include <OgreSceneNode.h>
+#include <OgreTechnique.h>
 
 #include "rviz_rendering/objects/point_cloud.hpp"
 #include "rviz_rendering/render_window.hpp"
@@ -56,6 +59,16 @@
 #include "../matcher.hpp"
 
 using namespace ::testing;  // NOLINT
+
+#ifdef RVIZ_TEST_SHARED_MATERIALS
+// The option is read once, at the first point cloud.
+static const bool shared_materials_on = setenv("RVIZ_POINT_CLOUD_SHARED_MATERIALS", "1", 1) == 0;
+static const char * const point_material_pattern = "^rviz/PointCloudPoint/Opaque$";
+static const char * const tile_material_pattern = "^rviz/PointCloudTile/Opaque$";
+#else
+static const char * const point_material_pattern = "^PointCloudMaterial\\d+Point$";
+static const char * const tile_material_pattern = "^PointCloudMaterial\\d+Tiles$";
+#endif
 
 class PointCloudTestFixture : public ::testing::Test
 {
@@ -265,7 +278,7 @@ TEST_F(PointCloudTestFixture, setRenderMode_changes_material) {
 
   auto renderables = point_cloud->getRenderables();
   for (auto const & renderable : renderables) {
-    std::regex regex("^PointCloudMaterial\\d+Point$");
+    std::regex regex(point_material_pattern);
     ASSERT_TRUE(std::regex_match(renderable->getMaterial()->getName(), regex));
   }
 
@@ -273,7 +286,7 @@ TEST_F(PointCloudTestFixture, setRenderMode_changes_material) {
 
   renderables = point_cloud->getRenderables();
   for (auto const & renderable : renderables) {
-    std::regex regex("^PointCloudMaterial\\d+Tiles$");
+    std::regex regex(tile_material_pattern);
     ASSERT_TRUE(std::regex_match(renderable->getMaterial()->getName(), regex));
   }
 }
@@ -655,3 +668,48 @@ TEST_F(PointCloudTestFixture, addPoints_by_value_takes_the_points) {
     point_cloud->getBoundingBox(),
     AllOf(HasMinimum(Ogre::Vector3(-1, -1, 0)), HasMaximum(Ogre::Vector3(1, 2, 3))));
 }
+
+#ifdef RVIZ_TEST_SHARED_MATERIALS
+TEST_F(PointCloudTestFixture, point_clouds_share_materials_and_alpha_only_changes_its_own_cloud) {
+  ASSERT_TRUE(shared_materials_on);
+  auto first = std::make_shared<rviz_rendering::PointCloud>();
+  auto second = std::make_shared<rviz_rendering::PointCloud>();
+  for (auto cloud : {first, second}) {
+    cloud->setRenderMode(rviz_rendering::PointCloud::RM_FLAT_SQUARES);
+    cloud->addPoints(singlePointArray.begin(), singlePointArray.end());
+  }
+  auto material = [](const std::shared_ptr<rviz_rendering::PointCloud> & cloud) {
+      return cloud->getRenderables().front()->getMaterial();
+    };
+  EXPECT_THAT(material(first), Eq(material(second)));
+
+  first->setAlpha(0.5f);
+
+  EXPECT_THAT(material(first), Ne(material(second)));
+  EXPECT_FALSE(material(first)->getBestTechnique()->getPass(0)->getDepthWriteEnabled());
+  EXPECT_TRUE(material(second)->getBestTechnique()->getPass(0)->getDepthWriteEnabled());
+}
+
+TEST_F(GpuPointCloudTestFixture, gpu_point_clouds_share_materials_and_alpha_only_changes_its_own) {
+  auto first = std::make_shared<rviz_rendering::PointCloud>();
+  auto second = std::make_shared<rviz_rendering::PointCloud>();
+  for (auto cloud : {first, second}) {
+    cloud->setRenderMode(rviz_rendering::PointCloud::RM_FLAT_SQUARES);
+    cloud->setGpuPoints(gpuRecords(gpu_square), 4, gpuLayout(), {});
+  }
+  auto material = [](const std::shared_ptr<rviz_rendering::PointCloud> & cloud) {
+      return cloud->getRenderables().front()->getMaterial();
+    };
+  EXPECT_THAT(material(first), Eq(material(second)));
+  EXPECT_THAT(material(first)->getName(), StartsWith("rviz/PointCloudGpuFlatSquare/"));
+
+  first->setAlpha(0.5f);
+
+  EXPECT_THAT(material(first), Ne(material(second)));
+  EXPECT_FALSE(material(first)->getBestTechnique()->getPass(0)->getDepthWriteEnabled());
+  EXPECT_TRUE(material(second)->getBestTechnique()->getPass(0)->getDepthWriteEnabled());
+
+  second.reset();
+  EXPECT_TRUE(material(first)->isLoaded());
+}
+#endif
