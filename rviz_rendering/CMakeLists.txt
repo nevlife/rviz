@@ -201,6 +201,21 @@ if(BUILD_TESTING)
     )
   endif()
 
+  # The same tests with RVIZ_POINT_CLOUD_GEOMETRY_SHADER=1, plus the geometry shader tests.
+  ament_add_gmock(point_cloud_geometry_shader_test_target
+    test/rviz_rendering/objects/point_cloud_test.cpp
+    ${SKIP_DISPLAY_TESTS})
+  if(TARGET point_cloud_geometry_shader_test_target)
+    target_compile_definitions(point_cloud_geometry_shader_test_target
+      PRIVATE RVIZ_TEST_GEOMETRY_SHADERS)
+    target_link_libraries(point_cloud_geometry_shader_test_target
+      rviz_ogre_vendor::OgreMain
+      rviz_rendering
+      rviz_rendering_test_utils
+      Qt5::Widgets
+    )
+  endif()
+
   # The same tests with RVIZ_POINT_CLOUD_SHARED_MATERIALS=1, plus the shared material tests.
   ament_add_gmock(point_cloud_shared_materials_test_target
     test/rviz_rendering/objects/point_cloud_test.cpp

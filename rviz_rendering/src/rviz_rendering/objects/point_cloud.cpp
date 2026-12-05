@@ -53,6 +53,7 @@
 #include <OgreTexture.h>
 #include <OgreTextureManager.h>
 #include <OgreSharedPtr.h>
+#include <OgrePass.h>
 #include <OgreTechnique.h>
 #include <OgreCamera.h>
 #include <OgreViewport.h>
@@ -62,6 +63,7 @@
 #include "rviz_rendering/custom_parameter_indices.hpp"
 #include "rviz_rendering/logging.hpp"
 #include "rviz_rendering/material_manager.hpp"
+#include "rviz_rendering/render_system.hpp"
 
 // TODO(greimela): Add again after clearing up the module dependencies
 // #include "rviz_rendering/selection/forwards.hpp"
@@ -254,6 +256,68 @@ Ogre::MaterialPtr PointCloud::getMaterialForRenderMode(RenderMode mode)
   }
 }
 
+// RVIZ_POINT_CLOUD_GEOMETRY_SHADER=1: the Squares, Flat Squares, Spheres and Boxes materials keep
+// their geometry shader (gp) techniques (ros2/rviz#1901) where the driver supports them. Off by
+// default, so the nogp techniques draw as before.
+static bool geometryShaders()
+{
+  static const bool on = [] {
+      const char * value = std::getenv("RVIZ_POINT_CLOUD_GEOMETRY_SHADER");
+      return value != nullptr && std::string(value) == "1";
+    }();
+  return on;
+}
+
+static bool isGeometryShaderTechnique(const Ogre::Technique * technique)
+{
+  const std::string & name = technique->getName();
+  return name == "gp" || name.rfind("gp_", 0) == 0;
+}
+
+static void removeGeometryShaderTechniques(const Ogre::MaterialPtr & material)
+{
+  for (auto i = material->getTechniques().size(); i-- > 0; ) {
+    if (isGeometryShaderTechnique(material->getTechniques()[i])) {
+      material->removeTechnique(static_cast<uint16_t>(i));
+    }
+  }
+}
+
+// The Points material names its point list technique "gp" without a geometry program; only the
+// techniques that run one are left out while the option is off.
+static void removeTechniquesWithGeometryPrograms(const Ogre::MaterialPtr & material)
+{
+  for (auto i = material->getTechniques().size(); i-- > 0; ) {
+    const Ogre::Technique * technique = material->getTechniques()[i];
+    const bool geometry_program = std::any_of(
+      technique->getPasses().begin(), technique->getPasses().end(),
+      [](const Ogre::Pass * pass) {return pass->hasGeometryProgram();});
+    if (isGeometryShaderTechnique(technique) && geometry_program) {
+      material->removeTechnique(static_cast<uint16_t>(i));
+    }
+  }
+}
+
+void loadPointCloudMaterial(const Ogre::MaterialPtr & material, int glsl_version)
+{
+  if (glsl_version < 150) {
+    removeGeometryShaderTechniques(material);
+  } else if (!geometryShaders()) {
+    removeTechniquesWithGeometryPrograms(material);
+  }
+  material->load();
+
+  const auto & techniques = material->getTechniques();
+  const bool all_gp_supported = std::all_of(
+    techniques.begin(), techniques.end(), [](const Ogre::Technique * technique) {
+      return !isGeometryShaderTechnique(technique) || technique->isSupported();
+    });
+  if (!all_gp_supported) {
+    removeGeometryShaderTechniques(material);
+    material->compile();
+  }
+}
+
 // RVIZ_POINT_CLOUD_SHARED_MATERIALS=1: every cloud uses one material per style and blending mode
 // (ros2/rviz#1903, extended to the GPU materials) instead of cloning its own. Off by default.
 static bool sharedMaterials()
@@ -278,7 +342,7 @@ static Ogre::MaterialPtr sharedMaterial(const std::string & base_name, bool alph
   Ogre::MaterialPtr material = manager.getByName(name);
   if (!material) {
     material = manager.getByName(base_name)->clone(name);
-    material->load();
+    loadPointCloudMaterial(material, RenderSystem::get()->getGlslVersion());
     if (alpha_blending) {
       setAlphaBlending(material);
     } else {
@@ -355,13 +419,12 @@ void PointCloud::cloneMaterials()
   depth_fade_point_material_ =
     Ogre::MaterialPtr(depth_fade_point_material_)->clone(ss.str() + "DepthFadePoint");
 
-  point_material_->load();
-  square_material_->load();
-  flat_square_material_->load();
-  sphere_material_->load();
-  tile_material_->load();
-  box_material_->load();
-  depth_fade_point_material_->load();
+  const int glsl_version = RenderSystem::get()->getGlslVersion();
+  for (const auto & material : {point_material_, square_material_, flat_square_material_,
+      sphere_material_, tile_material_, box_material_, depth_fade_point_material_})
+  {
+    loadPointCloudMaterial(material, glsl_version);
+  }
 }
 
 static void removeMaterial(Ogre::MaterialPtr & material)

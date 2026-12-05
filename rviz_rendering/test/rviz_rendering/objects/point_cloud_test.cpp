@@ -37,8 +37,18 @@
 #include <limits>
 #include <memory>
 #include <regex>
+#include <string>
 #include <utility>
 #include <vector>
+
+#include <OgreHighLevelGpuProgram.h>
+#include <OgreHighLevelGpuProgramManager.h>
+#include <OgreMaterialManager.h>
+#include <OgrePass.h>
+#include <OgreRenderSystem.h>
+#include <OgreResourceGroupManager.h>
+#include <OgreRoot.h>
+#include <OgreTechnique.h>
 
 #include <QApplication>  // NOLINT
 #include <QMainWindow>  // NOLINT
@@ -60,9 +70,14 @@
 
 using namespace ::testing;  // NOLINT
 
+#ifdef RVIZ_TEST_GEOMETRY_SHADERS
+// The option is read once, at the first material load.
+[[maybe_unused]] static const bool geometry_shaders_on = setenv("RVIZ_POINT_CLOUD_GEOMETRY_SHADER", "1", 1) == 0;
+#endif
+
 #ifdef RVIZ_TEST_SHARED_MATERIALS
 // The option is read once, at the first point cloud.
-static const bool shared_materials_on = setenv("RVIZ_POINT_CLOUD_SHARED_MATERIALS", "1", 1) == 0;
+[[maybe_unused]] static const bool shared_materials_on = setenv("RVIZ_POINT_CLOUD_SHARED_MATERIALS", "1", 1) == 0;
 static const char * const point_material_pattern = "^rviz/PointCloudPoint/Opaque$";
 static const char * const tile_material_pattern = "^rviz/PointCloudTile/Opaque$";
 #else
@@ -731,5 +746,149 @@ TEST_F(GpuPointCloudTestFixture, gpu_point_clouds_share_materials_and_alpha_only
 
   second.reset();
   EXPECT_TRUE(material(first)->isLoaded());
+}
+#endif
+
+#ifdef RVIZ_TEST_GEOMETRY_SHADERS
+static const std::vector<std::string> kGeometryShaderMaterials = {
+  "rviz/PointCloudSquare", "rviz/PointCloudFlatSquare", "rviz/PointCloudSphere",
+  "rviz/PointCloudBox"};
+
+static Ogre::MaterialPtr cloneMaterial(const std::string & name)
+{
+  static int count = 0;
+  return Ogre::MaterialManager::getSingleton().getByName(name)->clone(
+    name + "Test" + std::to_string(count++));
+}
+
+static bool hasGeometryShaderTechnique(const Ogre::MaterialPtr & material)
+{
+  for (const auto * technique : material->getTechniques()) {
+    if (technique->getName() == "gp" || technique->getName().rfind("gp_", 0) == 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+TEST_F(PointCloudTestFixture, gp_techniques_draw_the_same_shapes_as_their_nogp_counterparts) {
+  for (const auto & material_name : kGeometryShaderMaterials) {
+    auto material = Ogre::MaterialManager::getSingleton().getByName(material_name);
+    ASSERT_TRUE(material) << material_name;
+    for (const std::string suffix :
+      {"", "_depth", "_selection_first_pass", "_selection_second_pass"})
+    {
+      SCOPED_TRACE(material_name + " gp" + suffix);
+      auto * gp = material->getTechnique("gp" + suffix);
+      auto * nogp = material->getTechnique("nogp" + suffix);
+      ASSERT_TRUE(gp && nogp);
+      ASSERT_EQ(gp->getSchemeName(), nogp->getSchemeName());
+      const auto * gp_pass = gp->getPass(0);
+      const auto * nogp_pass = nogp->getPass(0);
+      EXPECT_EQ(gp_pass->getFragmentProgramName(), nogp_pass->getFragmentProgramName());
+      EXPECT_EQ(gp_pass->getAlphaRejectFunction(), nogp_pass->getAlphaRejectFunction());
+      EXPECT_EQ(gp_pass->getAlphaRejectValue(), nogp_pass->getAlphaRejectValue());
+    }
+  }
+}
+
+static bool driverSupportsGeometryShaders()
+{
+  return Ogre::Root::getSingleton().getRenderSystem()->getCapabilities()->hasCapability(
+    Ogre::RSC_GEOMETRY_PROGRAM);
+}
+
+TEST_F(PointCloudTestFixture, gp_program_parameters_match_the_shader_layout) {
+  // Without geometry shader support (e.g. on Mesa, which lacks GL_EXT_geometry_shader4)
+  // Ogre does not apply these parameters, and they are not used either.
+  if (!driverSupportsGeometryShaders()) {
+    GTEST_SKIP() << "The driver does not support geometry shaders";
+  }
+  for (const std::string name : {"rviz/glsl150/billboard.geom",
+      "rviz/glsl150/billboard.geom(with_depth)", "rviz/glsl150/box.geom",
+      "rviz/glsl150/box.geom(with_depth)"})
+  {
+    SCOPED_TRACE(name);
+    auto program = Ogre::HighLevelGpuProgramManager::getSingleton().getByName(
+      name, "rviz_rendering");
+    ASSERT_TRUE(program);
+    const std::string source = Ogre::ResourceGroupManager::getSingleton().openResource(
+      program->getSourceFile(), "rviz_rendering")->getAsString();
+    std::smatch layout;
+    ASSERT_TRUE(
+      std::regex_search(
+        source, layout,
+        std::regex(R"(layout\((\w+)\) in;\s*layout\((\w+), max_vertices=(\d+)\) out;)")));
+    EXPECT_EQ(layout[1].str(), "points");
+    EXPECT_EQ(program->getParameter("input_operation_type"), "point_list");
+    EXPECT_EQ(layout[2].str(), "triangle_strip");
+    EXPECT_EQ(program->getParameter("output_operation_type"), "triangle_strip");
+    EXPECT_EQ(program->getParameter("max_output_vertices"), layout[3].str());
+  }
+}
+
+TEST_F(PointCloudTestFixture, loadPointCloudMaterial_removes_gp_techniques_below_glsl_150) {
+  for (const auto & material_name : kGeometryShaderMaterials) {
+    SCOPED_TRACE(material_name);
+    auto material = cloneMaterial(material_name);
+
+    rviz_rendering::loadPointCloudMaterial(material, 140);
+
+    EXPECT_FALSE(hasGeometryShaderTechnique(material));
+    ASSERT_TRUE(material->getBestTechnique());
+    EXPECT_EQ(material->getBestTechnique()->getName(), "nogp");
+  }
+}
+
+TEST_F(
+  PointCloudTestFixture,
+  loadPointCloudMaterial_removes_all_gp_techniques_if_one_is_not_supported) {
+  auto broken = Ogre::HighLevelGpuProgramManager::getSingleton().createProgram(
+    "rviz/test/broken.frag", "rviz_rendering", "glsl", Ogre::GPT_FRAGMENT_PROGRAM);
+  broken->setSource("#version 120\nvoid main() { this does not compile }\n");
+  auto material = cloneMaterial("rviz/PointCloudSphere");
+  material->getTechnique("gp_depth")->getPass(0)->setFragmentProgram("rviz/test/broken.frag");
+
+  rviz_rendering::loadPointCloudMaterial(material, 460);
+
+  EXPECT_FALSE(hasGeometryShaderTechnique(material));
+  ASSERT_TRUE(material->getBestTechnique());
+  EXPECT_EQ(material->getBestTechnique()->getName(), "nogp");
+}
+
+TEST_F(PointCloudTestFixture, loadPointCloudMaterial_keeps_gp_techniques_the_driver_supports) {
+  if (!driverSupportsGeometryShaders()) {
+    GTEST_SKIP() << "The driver does not support geometry shaders";
+  }
+  for (const auto & material_name : kGeometryShaderMaterials) {
+    SCOPED_TRACE(material_name);
+    auto material = cloneMaterial(material_name);
+
+    rviz_rendering::loadPointCloudMaterial(material, 150);
+
+    for (const auto * technique : material->getTechniques()) {
+      EXPECT_TRUE(technique->isSupported()) << technique->getName();
+    }
+    ASSERT_TRUE(material->getBestTechnique());
+    EXPECT_EQ(material->getBestTechnique()->getName(), "gp");
+  }
+}
+#else
+TEST_F(PointCloudTestFixture, loadPointCloudMaterial_drops_gp_techniques_while_the_option_is_off) {
+  static int count = 0;
+  for (const std::string name : {"rviz/PointCloudSquare", "rviz/PointCloudFlatSquare",
+      "rviz/PointCloudSphere", "rviz/PointCloudBox"})
+  {
+    auto material = Ogre::MaterialManager::getSingleton().getByName(name)->clone(
+      name + "OffTest" + std::to_string(count++));
+
+    rviz_rendering::loadPointCloudMaterial(material, 150);
+
+    for (const auto * technique : material->getTechniques()) {
+      for (const auto * pass : technique->getPasses()) {
+        EXPECT_FALSE(pass->hasGeometryProgram()) << name << " " << technique->getName();
+      }
+    }
+  }
 }
 #endif
