@@ -365,8 +365,10 @@ void PointCloudCommon::causeRetransform()
 
 void PointCloudCommon::update(float wall_dt, float ros_dt)
 {
-  (void) wall_dt;
   (void) ros_dt;
+  if (AutoPointStride::enabled()) {
+    auto_point_stride_.frame(wall_dt / 1e6);  // wall_dt is in nanoseconds
+  }
 
   float point_decay_time = decay_time_property_->getFloat();
   rclcpp::Time now = clock_->now();
@@ -793,7 +795,8 @@ bool PointCloudCommon::gpuPathFor(
   layout.y_offset = offsets[1];
   layout.z_offset = offsets[2];
   layout.dense = cloud->is_dense;
-  layout.stride = static_cast<uint32_t>(point_stride_property_->getInt());
+  layout.stride = std::max(
+    static_cast<uint32_t>(point_stride_property_->getInt()), auto_point_stride_.stride());
   return true;
 }
 

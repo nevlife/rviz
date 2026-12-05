@@ -443,6 +443,12 @@ if(BUILD_TESTING)
     target_link_libraries(image_display_test ${TEST_FIXTURE_WITH_MOCK_LIBRARIES} Qt5::Widgets rviz_default_plugins ogre_testing_environment)
   endif()
 
+  ament_add_gmock(auto_point_stride_test
+    test/rviz_default_plugins/displays/pointcloud/auto_point_stride_test.cpp)
+  if(TARGET auto_point_stride_test)
+    target_include_directories(auto_point_stride_test PRIVATE include)
+  endif()
+
   # The same tests with RVIZ_SKIP_HIDDEN_PANELS=1.
   ament_add_gmock(image_display_skip_hidden_test
     test/rviz_default_plugins/displays/image/image_display_test.cpp

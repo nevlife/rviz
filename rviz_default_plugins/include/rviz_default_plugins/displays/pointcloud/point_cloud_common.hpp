@@ -62,6 +62,7 @@
 #include "rviz_default_plugins/displays/pointcloud/point_cloud_selection_handler.hpp"
 #include "rviz_default_plugins/displays/pointcloud/point_cloud_transformer.hpp"
 #include "rviz_default_plugins/displays/pointcloud/point_cloud_transformer_factory.hpp"
+#include "rviz_default_plugins/displays/pointcloud/auto_point_stride.hpp"
 #include "rviz_default_plugins/visibility_control.hpp"
 
 #endif
@@ -179,6 +180,7 @@ public:
   rviz_common::properties::EnumProperty * style_property_;
   rviz_common::properties::FloatProperty * decay_time_property_;
   rviz_common::properties::IntProperty * point_stride_property_;
+  AutoPointStride auto_point_stride_;
   rviz_common::properties::EditableEnumProperty * size_field_property_;
   rviz_common::properties::FloatProperty * size_min_scale_property_;
   rviz_common::properties::FloatProperty * size_max_scale_property_;
