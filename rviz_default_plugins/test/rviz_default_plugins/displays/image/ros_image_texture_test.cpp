@@ -338,3 +338,29 @@ TEST_F(RosImageTextureTestFixture, normalized_float_images_match_the_cpu_convers
   }
   EXPECT_THAT(channel(pixels, 0), ElementsAreArray(expected));
 }
+
+TEST_F(RosImageTextureTestFixture, update_rejects_passthrough_image_smaller_than_its_dimensions) {
+  auto msg = std::make_shared<sensor_msgs::msg::Image>();
+  msg->width = 64;
+  msg->height = 64;
+  msg->encoding = sensor_msgs::image_encodings::RGB8;
+  msg->step = 64 * 3;
+  msg->data.resize(12);
+
+  ROSImageTexture texture;
+  texture.addMessage(msg);
+  EXPECT_FALSE(texture.update());
+}
+
+TEST_F(RosImageTextureTestFixture, update_rejects_converted_image_smaller_than_its_dimensions) {
+  auto msg = std::make_shared<sensor_msgs::msg::Image>();
+  msg->width = 64;
+  msg->height = 64;
+  msg->encoding = sensor_msgs::image_encodings::TYPE_32FC1;
+  msg->step = 64 * 4;
+  msg->data.resize(16);
+
+  ROSImageTexture texture;
+  texture.addMessage(msg);
+  EXPECT_FALSE(texture.update());
+}
