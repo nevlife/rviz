@@ -411,3 +411,73 @@ TEST_F(RosImageTextureTestFixture, a_second_image_of_the_same_size_replaces_the_
     }
   }
 }
+
+TEST_F(RosImageTextureTestFixture, nearest_downsampling_keeps_every_kth_pixel_and_covers_the_edge) {
+  namespace enc = sensor_msgs::image_encodings;
+  ROSImageTexture texture;
+  // 5x3 RGB, R = x, G = y; a limit of 2x1 allows k = min(5 / 2, 3 / 1) = 2 -> 3x2.
+  std::vector<uint8_t> rgb;
+  for (uint8_t y = 0; y < 3; ++y) {
+    for (uint8_t x = 0; x < 5; ++x) {
+      rgb.insert(rgb.end(), {x, y, 9});
+    }
+  }
+  texture.setDownsample(ROSImageTextureIface::Downsample::NEAREST, 2, 1);
+  texture.addMessage(makeImage(5, 3, enc::RGB8, rgb.data(), rgb.size()));
+  auto rgba = updatedPixels(texture, 3, 2);
+
+  EXPECT_EQ(texture.getWidth(), 3u);
+  EXPECT_EQ(texture.getHeight(), 2u);
+  const uint8_t want_x[] = {0, 2, 4};
+  const uint8_t want_y[] = {0, 2};
+  for (size_t oy = 0; oy < 2; ++oy) {
+    for (size_t ox = 0; ox < 3; ++ox) {
+      EXPECT_EQ(rgba[(oy * 3 + ox) * 4 + 0], want_x[ox]);
+      EXPECT_EQ(rgba[(oy * 3 + ox) * 4 + 1], want_y[oy]);
+    }
+  }
+}
+
+TEST_F(RosImageTextureTestFixture, box_downsampling_averages_each_block) {
+  namespace enc = sensor_msgs::image_encodings;
+  ROSImageTexture texture;
+  const uint8_t mono[] = {
+    0, 2, 10, 20,
+    4, 6, 30, 40,
+    100, 100, 7, 7,
+    100, 100, 7, 7};
+  texture.setDownsample(ROSImageTextureIface::Downsample::BOX, 2, 2);
+  texture.addMessage(makeImage(4, 4, enc::MONO8, mono, sizeof(mono)));
+  auto rgba = updatedPixels(texture, 2, 2);
+
+  EXPECT_EQ(rgba[0 * 4], 3);
+  EXPECT_EQ(rgba[1 * 4], 25);
+  EXPECT_EQ(rgba[2 * 4], 100);
+  EXPECT_EQ(rgba[3 * 4], 7);
+}
+
+TEST_F(RosImageTextureTestFixture, downsampling_leaves_off_small_and_16_bit_images_alone) {
+  namespace enc = sensor_msgs::image_encodings;
+  std::vector<uint8_t> rgb(8 * 4 * 3, 50);
+  std::vector<uint16_t> deep(8 * 4, 1000);
+  struct Case
+  {
+    ROSImageTextureIface::Downsample mode;
+    uint32_t max_width;
+    std::string encoding;
+    const void * data;
+    size_t bytes;
+  };
+  for (const Case & c : {
+      Case{ROSImageTextureIface::Downsample::OFF, 2, enc::RGB8, rgb.data(), rgb.size()},
+      Case{ROSImageTextureIface::Downsample::BOX, 5, enc::RGB8, rgb.data(), rgb.size()},
+      Case{ROSImageTextureIface::Downsample::BOX, 2, enc::MONO16, deep.data(), deep.size() * 2}})
+  {
+    ROSImageTexture texture;
+    texture.setDownsample(c.mode, c.max_width, 0);
+    texture.addMessage(makeImage(8, 4, c.encoding, c.data, c.bytes));
+    texture.update();
+    EXPECT_EQ(texture.getWidth(), 8u) << c.encoding;
+    EXPECT_EQ(texture.getHeight(), 4u) << c.encoding;
+  }
+}

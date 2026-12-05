@@ -65,6 +65,23 @@ public:
 
   // Bayer images: apply the sRGB transfer to linear sensor values.
   virtual void setLinearInput(bool linear_input) {(void) linear_input;}
+
+  /// How update() shrinks 8-bit mono, RGB and RGBA images whose texture is larger than needed.
+  enum class Downsample
+  {
+    OFF,
+    NEAREST,  ///< every k-th pixel of every k-th row
+    BOX       ///< mean of each k x k block
+  };
+
+  /// Shrink later images by the largest integer factor k that keeps them at least
+  /// max_width x max_height (0 leaves that side unbounded). OFF or k < 2 uploads them as they are.
+  virtual void setDownsample(Downsample mode, uint32_t max_width, uint32_t max_height)
+  {
+    (void) mode;
+    (void) max_width;
+    (void) max_height;
+  }
 };
 
 }  // namespace displays

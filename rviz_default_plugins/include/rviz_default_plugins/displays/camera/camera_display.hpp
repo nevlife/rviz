@@ -89,6 +89,8 @@ namespace rviz_default_plugins
 namespace displays
 {
 
+class ImageDownsampleProperty;
+
 struct ImageDimensions
 {
   unsigned int height;
@@ -200,6 +202,7 @@ private:
   rviz_common::properties::FloatProperty * zoom_property_;
   rviz_common::properties::FloatProperty * far_plane_property_;
   rviz_common::properties::DisplayGroupVisibilityProperty * visibility_property_;
+  std::unique_ptr<ImageDownsampleProperty> downsample_property_;
 
   sensor_msgs::msg::CameraInfo::ConstSharedPtr current_caminfo_;
   std::mutex caminfo_mutex_;

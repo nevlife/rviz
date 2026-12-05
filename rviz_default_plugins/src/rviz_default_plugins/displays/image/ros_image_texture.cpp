@@ -96,6 +96,67 @@ void ROSImageTexture::setLinearInput(bool linear_input)
   linear_input_ = linear_input;
 }
 
+void ROSImageTexture::setDownsample(Downsample mode, uint32_t max_width, uint32_t max_height)
+{
+  std::lock_guard<std::mutex> lock(mutex_);
+  downsample_ = mode;
+  downsample_max_width_ = max_width;
+  downsample_max_height_ = max_height;
+}
+
+// The factor that keeps the image at least max_width x max_height; 0 bounds nothing.
+static uint32_t downsampleFactor(
+  uint32_t width, uint32_t height, uint32_t max_width, uint32_t max_height)
+{
+  uint32_t k = std::numeric_limits<uint32_t>::max();
+  if (max_width > 0) {
+    k = std::min(k, width / max_width);
+  }
+  if (max_height > 0) {
+    k = std::min(k, height / max_height);
+  }
+  return k == std::numeric_limits<uint32_t>::max() ? 1 : std::max<uint32_t>(k, 1);
+}
+
+// Shrinks a packed image of `channels` 8-bit channels by k. The last block of a row or column
+// may be partial, so the result covers the whole image: ceil(width / k) x ceil(height / k).
+static void downsampleImage(
+  const uint8_t * src, uint32_t width, uint32_t height, uint32_t channels, uint32_t k, bool box,
+  std::vector<uint8_t> & out, uint32_t & out_width, uint32_t & out_height)
+{
+  out_width = (width + k - 1) / k;
+  out_height = (height + k - 1) / k;
+  out.resize(static_cast<size_t>(out_width) * out_height * channels);
+  const size_t row = static_cast<size_t>(width) * channels;
+  uint8_t * dst = out.data();
+  for (uint32_t oy = 0; oy < out_height; ++oy) {
+    const uint32_t y0 = oy * k;
+    const uint32_t y1 = std::min(height, y0 + k);
+    for (uint32_t ox = 0; ox < out_width; ++ox) {
+      const uint32_t x0 = ox * k;
+      if (!box) {
+        std::memcpy(dst, src + y0 * row + static_cast<size_t>(x0) * channels, channels);
+        dst += channels;
+        continue;
+      }
+      const uint32_t x1 = std::min(width, x0 + k);
+      uint32_t sum[4] = {0, 0, 0, 0};
+      for (uint32_t y = y0; y < y1; ++y) {
+        const uint8_t * p = src + y * row + static_cast<size_t>(x0) * channels;
+        for (uint32_t x = x0; x < x1; ++x, p += channels) {
+          for (uint32_t c = 0; c < channels; ++c) {
+            sum[c] += p[c];
+          }
+        }
+      }
+      const uint32_t n = (y1 - y0) * (x1 - x0);
+      for (uint32_t c = 0; c < channels; ++c) {
+        *dst++ = static_cast<uint8_t>((sum[c] + n / 2) / n);
+      }
+    }
+  }
+}
+
 void ROSImageTexture::clear()
 {
   std::lock_guard<std::mutex> lock(mutex_);
@@ -243,6 +304,28 @@ bool ROSImageTexture::update()
       // Reflect the repack so any downstream code reading stride_ sees the
       // new (packed) layout.
       stride_ = packed_row;
+    }
+  }
+
+  // Only packed 8-bit mono, RGB and RGBA: Bayer, YUV and wider types keep their own converters.
+  namespace enc = sensor_msgs::image_encodings;
+  if (downsample_ != Downsample::OFF && bpp != 0 && !enc::isBayer(image->encoding) &&
+    enc::bitDepth(image->encoding) == 8 && stride_ == width_ * bpp &&
+    data_size >= static_cast<size_t>(stride_) * height_)
+  {
+    const uint32_t k = downsampleFactor(
+      width_, height_, downsample_max_width_, downsample_max_height_);
+    if (k > 1) {
+      uint32_t out_width = 0;
+      uint32_t out_height = 0;
+      downsampleImage(
+        data_ptr, width_, height_, static_cast<uint32_t>(bpp), k,
+        downsample_ == Downsample::BOX, downsampled_, out_width, out_height);
+      width_ = out_width;
+      height_ = out_height;
+      stride_ = static_cast<uint32_t>(out_width * bpp);
+      data_ptr = downsampled_.data();
+      data_size = downsampled_.size();
     }
   }
 

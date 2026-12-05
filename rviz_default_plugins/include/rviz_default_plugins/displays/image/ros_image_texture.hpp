@@ -127,6 +127,9 @@ public:
   RVIZ_DEFAULT_PLUGINS_PUBLIC
   void setLinearInput(bool linear_input) override;
 
+  RVIZ_DEFAULT_PLUGINS_PUBLIC
+  void setDownsample(Downsample mode, uint32_t max_width, uint32_t max_height) override;
+
 private:
   template<typename T>
   void getMinimalAndMaximalValueToNormalize(
@@ -166,6 +169,10 @@ private:
   bool linear_input_;
   std::vector<uint8_t> lut_;
   std::unique_ptr<GpuImageConverter> gpu_converter_;
+  Downsample downsample_ = Downsample::OFF;
+  uint32_t downsample_max_width_ = 0;
+  uint32_t downsample_max_height_ = 0;
+  std::vector<uint8_t> downsampled_;
   /// Set while RVIZ_IMAGE_ASYNC_UPLOAD=1, at the first image that can use it.
   std::unique_ptr<PixelBufferUpload> pixel_upload_;
 };

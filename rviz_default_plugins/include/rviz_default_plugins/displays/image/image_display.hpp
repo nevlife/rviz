@@ -65,6 +65,8 @@ namespace rviz_default_plugins
 namespace displays
 {
 
+class ImageDownsampleProperty;
+
 /**
  * \class ImageDisplay
  *
@@ -114,6 +116,7 @@ private:
   rviz_common::properties::FloatProperty * max_property_;
   rviz_common::properties::IntProperty * median_buffer_size_property_;
   rviz_common::properties::BoolProperty * linear_input_property_;
+  std::unique_ptr<ImageDownsampleProperty> downsample_property_;
   bool got_float_image_;
   bool got_bayer_image_;
 };
