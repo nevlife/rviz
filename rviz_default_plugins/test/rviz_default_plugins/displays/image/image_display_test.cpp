@@ -29,6 +29,7 @@
 
 #include <gmock/gmock.h>
 
+#include <cstdlib>
 #include <memory>
 #include <utility>
 
@@ -49,6 +50,12 @@
 #include "rviz_default_plugins/displays/image/image_display.hpp"
 
 using namespace ::testing;  // NOLINT
+
+#ifdef RVIZ_TEST_SKIP_HIDDEN_PANELS
+// Read once, at the first update; the panel of this test is never shown.
+[[maybe_unused]] static const bool skip_hidden_on =
+  setenv("RVIZ_SKIP_HIDDEN_PANELS", "1", 1) == 0;
+#endif
 using namespace rviz_default_plugins::displays;  // NOLINT
 
 class ImageDisplayTestFixture : public Test
@@ -91,6 +98,7 @@ TEST_F(ImageDisplayTestFixture, initialize_adds_render_panel_to_window) {
   imageDisplay.initialize(context_.get());
 }
 
+#ifndef RVIZ_TEST_SKIP_HIDDEN_PANELS
 TEST_F(ImageDisplayTestFixture, update_calls_texture_update) {
   auto panelDockWidget = new rviz_common::PanelDockWidget("panelDockWidget");
   EXPECT_CALL(*window_manager_, addPane(_, _, _, _)).WillOnce(Return(panelDockWidget));
@@ -102,6 +110,19 @@ TEST_F(ImageDisplayTestFixture, update_calls_texture_update) {
   imageDisplay.initialize(context_.get());
   imageDisplay.update(0, 0);
 }
+#else
+TEST_F(ImageDisplayTestFixture, update_leaves_the_texture_of_a_hidden_panel_alone) {
+  auto panelDockWidget = new rviz_common::PanelDockWidget("panelDockWidget");
+  EXPECT_CALL(*window_manager_, addPane(_, _, _, _)).WillOnce(Return(panelDockWidget));
+  EXPECT_CALL(*context_, getFixedFrame()).WillOnce(Return(""));
+
+  EXPECT_CALL(*texture_, update()).Times(0);
+
+  ImageDisplay imageDisplay(std::move(texture_));
+  imageDisplay.initialize(context_.get());
+  imageDisplay.update(0, 0);
+}
+#endif
 
 int main(int argc, char ** argv)
 {

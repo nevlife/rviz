@@ -56,6 +56,7 @@
 
 #include "rviz_default_plugins/displays/image/ros_image_texture.hpp"
 #include "rviz_default_plugins/displays/image/image_display.hpp"
+#include "hidden_panel.hpp"
 #include "image_downsample_property.hpp"
 #include "rviz_default_plugins/displays/image/ros_image_texture_iface.hpp"
 
@@ -177,6 +178,9 @@ void ImageDisplay::update(float wall_dt, float ros_dt)
 {
   (void) wall_dt;
   (void) ros_dt;
+  if (skipHiddenPanel(*render_panel_)) {
+    return;
+  }
   try {
     downsample_property_->apply(*texture_, *render_panel_);
     texture_->update();

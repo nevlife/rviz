@@ -30,6 +30,7 @@
  */
 
 #include "rviz_default_plugins/displays/camera/camera_display.hpp"
+#include "../image/hidden_panel.hpp"
 #include "../image/image_downsample_property.hpp"
 
 #include <memory>
@@ -431,6 +432,9 @@ void CameraDisplay::update(float wall_dt, float ros_dt)
 {
   (void) wall_dt;
   (void) ros_dt;
+  if (skipHiddenPanel(*render_panel_)) {
+    return;
+  }
   try {
     downsample_property_->apply(*texture_, *render_panel_);
     if (texture_->update() || force_render_) {

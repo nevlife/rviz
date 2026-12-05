@@ -443,6 +443,18 @@ if(BUILD_TESTING)
     target_link_libraries(image_display_test ${TEST_FIXTURE_WITH_MOCK_LIBRARIES} Qt5::Widgets rviz_default_plugins ogre_testing_environment)
   endif()
 
+  # The same tests with RVIZ_SKIP_HIDDEN_PANELS=1.
+  ament_add_gmock(image_display_skip_hidden_test
+    test/rviz_default_plugins/displays/image/image_display_test.cpp
+    ${TEST_FIXTURE_OBJECTS}
+    ${SKIP_DISPLAY_TESTS})
+  if(TARGET image_display_skip_hidden_test)
+    target_compile_definitions(image_display_skip_hidden_test PRIVATE RVIZ_TEST_SKIP_HIDDEN_PANELS)
+    target_include_directories(image_display_skip_hidden_test PRIVATE test)
+    target_link_libraries(image_display_skip_hidden_test ${TEST_FIXTURE_WITH_MOCK_LIBRARIES}
+      Qt5::Widgets rviz_default_plugins ogre_testing_environment)
+  endif()
+
   add_library(marker_messages STATIC test/rviz_default_plugins/displays/marker/marker_messages.cpp)
   target_link_libraries(marker_messages PRIVATE
     ${geometry_msgs_TARGETS}
