@@ -350,7 +350,7 @@ void VisualizationManager::onUpdate()
     resetTime();
   }
 
-  executor_->dispatch(std::chrono::milliseconds(10));
+  executor_->dispatch(ros_integration::GuiDispatchExecutor::budget());
 
   Q_EMIT preUpdate();
 

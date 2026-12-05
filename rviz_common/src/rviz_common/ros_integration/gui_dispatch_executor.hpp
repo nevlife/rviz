@@ -68,6 +68,14 @@ public:
   void start();
   void stop();
   void dispatch(std::chrono::nanoseconds max_duration);
+
+  /// RVIZ_LATEST_ONLY=1: each subscription keeps only its newest message waiting for the GUI
+  /// thread, whatever its KEEP_LAST depth. Off by default.
+  static bool latestOnly();
+
+  /// RVIZ_DISPATCH_BUDGET_MS: GUI thread time per frame for message callbacks, 10 ms by default;
+  /// 0 runs every waiting callback. A callback in progress is not cut short.
+  static std::chrono::nanoseconds budget();
   size_t pending();
 
   void spin() override;

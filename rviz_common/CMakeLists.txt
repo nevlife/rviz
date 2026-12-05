@@ -420,6 +420,16 @@ if(BUILD_TESTING)
     target_link_libraries(rviz_common_gui_dispatch_executor_test rviz_common)
   endif()
 
+  # The same tests with RVIZ_LATEST_ONLY=1 and RVIZ_DISPATCH_BUDGET_MS=2.5.
+  ament_add_gmock(rviz_common_gui_dispatch_latest_only_test
+    test/gui_dispatch_executor_test.cpp
+  )
+  if(TARGET rviz_common_gui_dispatch_latest_only_test)
+    target_compile_definitions(rviz_common_gui_dispatch_latest_only_test
+      PRIVATE RVIZ_TEST_LATEST_ONLY)
+    target_link_libraries(rviz_common_gui_dispatch_latest_only_test rviz_common)
+  endif()
+
   ament_add_gmock(identity_transformer_test
     test/transformation/identity_frame_transformer_test.cpp
   )
