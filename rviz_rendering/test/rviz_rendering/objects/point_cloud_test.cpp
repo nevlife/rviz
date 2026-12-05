@@ -669,6 +669,26 @@ TEST_F(PointCloudTestFixture, addPoints_by_value_takes_the_points) {
     AllOf(HasMinimum(Ogre::Vector3(-1, -1, 0)), HasMaximum(Ogre::Vector3(1, 2, 3))));
 }
 
+TEST_F(GpuPointCloudTestFixture, a_point_stride_draws_every_nth_point_of_the_same_bytes) {
+  auto layout = gpuLayout();
+  layout.stride = 3;
+  auto point_cloud = std::make_shared<rviz_rendering::PointCloud>();
+  point_cloud->setRenderMode(rviz_rendering::PointCloud::RM_FLAT_SQUARES);
+
+  point_cloud->setGpuPoints(gpuRecords(gpu_square), 4, layout, {});
+
+  auto op = point_cloud->getRenderables().front()->getRenderOperation();
+  EXPECT_THAT(op->numberOfInstances, Eq(2u));
+  EXPECT_THAT(
+    op->vertexData->vertexBufferBinding->getBuffer(1)->getVertexSize(),
+    Eq(3 * sizeof(GpuRecord)));
+  auto points = point_cloud->getPoints();
+  ASSERT_THAT(points, SizeIs(2u));
+  EXPECT_THAT(points[0].position.x, Eq(gpu_square[0].x));
+  EXPECT_THAT(points[1].position.x, Eq(gpu_square[3].x));
+  EXPECT_THAT(points[1].position.y, Eq(gpu_square[3].y));
+}
+
 #ifdef RVIZ_TEST_SHARED_MATERIALS
 TEST_F(PointCloudTestFixture, point_clouds_share_materials_and_alpha_only_changes_its_own_cloud) {
   ASSERT_TRUE(shared_materials_on);

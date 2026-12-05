@@ -98,10 +98,9 @@ public:
 private:
   typedef std::set<uint64_t> S_int;
 
-  uint64_t handleToIndex(uint64_t handle) const
-  {
-    return (handle & 0xffffffff) - 1;
-  }
+  /// Index of the picked point in the message; clouds drawn with a point stride pick every
+  /// stride-th point.
+  uint64_t handleToIndex(uint64_t handle) const;
 
   S_int getIndicesOfSelectedPoints(const rviz_common::interaction::Picked & obj)
   {

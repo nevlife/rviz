@@ -79,6 +79,7 @@ class BoolProperty;
 class EditableEnumProperty;
 class EnumProperty;
 class FloatProperty;
+class IntProperty;
 
 }  // namespace properties
 
@@ -177,6 +178,7 @@ public:
   rviz_common::properties::EnumProperty * color_transformer_property_;
   rviz_common::properties::EnumProperty * style_property_;
   rviz_common::properties::FloatProperty * decay_time_property_;
+  rviz_common::properties::IntProperty * point_stride_property_;
   rviz_common::properties::EditableEnumProperty * size_field_property_;
   rviz_common::properties::FloatProperty * size_min_scale_property_;
   rviz_common::properties::FloatProperty * size_max_scale_property_;

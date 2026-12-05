@@ -73,6 +73,15 @@ PointCloudSelectionHandler::PointCloudSelectionHandler(
 {
 }
 
+uint64_t PointCloudSelectionHandler::handleToIndex(uint64_t handle) const
+{
+  const uint64_t drawn = (handle & 0xffffffff) - 1;
+  if (cloud_info_->gpu_ && cloud_info_->gpu_layout_.stride > 1) {
+    return drawn * cloud_info_->gpu_layout_.stride;
+  }
+  return drawn;
+}
+
 PointCloudSelectionHandler::~PointCloudSelectionHandler()
 {
   for (auto property_hash : property_hash_) {

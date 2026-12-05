@@ -189,6 +189,8 @@ public:
     uint32_t z_offset = 8;
     /// When false, points with a non-finite coordinate are not drawn.
     bool dense = true;
+    /// Draw every stride-th point only (1 draws all). The GPU reads the records with this stride.
+    uint32_t stride = 1;
   };
 
   /// Whether setGpuPoints() can draw the given render mode with this render system.

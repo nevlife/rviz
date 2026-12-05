@@ -51,6 +51,7 @@
 #include "rviz_common/properties/editable_enum_property.hpp"
 #include "rviz_common/properties/enum_property.hpp"
 #include "rviz_common/properties/float_property.hpp"
+#include "rviz_common/properties/int_property.hpp"
 #include "rviz_common/properties/vector_property.hpp"
 #include "rviz_common/uniform_string_stream.hpp"
 #include "rviz_common/validate_floats.hpp"
@@ -158,6 +159,13 @@ PointCloudCommon::PointCloudCommon(rviz_common::Display * display)
     "Duration, in seconds, to keep the incoming points.  0 means only show the latest points.",
     display_, SLOT(queueRender()));
   decay_time_property_->setMin(0);
+
+  point_stride_property_ = new rviz_common::properties::IntProperty(
+    "Point Stride", 1,
+    "Draw every N-th point only; 1 draws all. Applies to clouds drawn on the GPU (Points, Squares, "
+    "Flat Squares, Spheres, Depth Fade Points) from the next message on.",
+    display_, SLOT(queueRender()));
+  point_stride_property_->setMin(1);
 
   size_field_property_ = new rviz_common::properties::EditableEnumProperty(
     "Size Field", "",
@@ -785,6 +793,7 @@ bool PointCloudCommon::gpuPathFor(
   layout.y_offset = offsets[1];
   layout.z_offset = offsets[2];
   layout.dense = cloud->is_dense;
+  layout.stride = static_cast<uint32_t>(point_stride_property_->getInt());
   return true;
 }
 

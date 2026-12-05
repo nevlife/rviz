@@ -1052,14 +1052,18 @@ void PointCloud::setGpuPoints(
   }
   createGpuMaterials();
 
-  // One spare record: 2-byte attribute pairs of the last point may read past its end.
-  const size_t capacity = static_cast<size_t>(num_points) + 1;
-  if (!gpu_buffer_ || gpu_buffer_->getVertexSize() != layout.point_step ||
+  // A stride of k makes one vertex k records long, so the GPU reads every k-th point of the same
+  // bytes. One spare vertex: 2-byte attribute pairs of the last point may read past its end.
+  const uint32_t stride = std::max<uint32_t>(1, layout.stride);
+  const uint32_t drawn = (num_points + stride - 1) / stride;
+  const size_t vertex_size = static_cast<size_t>(layout.point_step) * stride;
+  const size_t capacity = static_cast<size_t>(drawn) + 1;
+  if (!gpu_buffer_ || gpu_buffer_->getVertexSize() != vertex_size ||
     gpu_buffer_->getNumVertices() < capacity || gpu_buffer_->getNumVertices() > 2 * capacity)
   {
     gpu_buffer_.reset();
     gpu_buffer_ = Ogre::HardwareBufferManager::getSingleton().createVertexBuffer(
-      layout.point_step, capacity, Ogre::HardwareBuffer::HBU_STATIC_WRITE_ONLY);
+      vertex_size, capacity, Ogre::HardwareBuffer::HBU_STATIC_WRITE_ONLY);
   }
   // On NVIDIA, map and copy takes about a tenth of the GUI thread time of glBufferData.
   const size_t bytes = static_cast<size_t>(num_points) * layout.point_step;
@@ -1094,7 +1098,7 @@ void PointCloud::setGpuPoints(
   gpu_layout_ = layout;
   gpu_color_ = color;
   gpu_size_ = size;
-  point_count_ = num_points;
+  point_count_ = drawn;
   rebuildGpuRenderable();
 }
 
@@ -1317,7 +1321,7 @@ std::vector<PointCloud::Point> PointCloud::decodeGpuPoints() const
     std::memcpy(&point.position.y, record + gpu_layout_.y_offset, sizeof(float));
     std::memcpy(&point.position.z, record + gpu_layout_.z_offset, sizeof(float));
     point.color = gpu_color_.colorOf(record, point.position);
-    record += gpu_layout_.point_step;
+    record += static_cast<size_t>(gpu_layout_.point_step) * std::max<uint32_t>(1, gpu_layout_.stride);
   }
   return points;
 }
