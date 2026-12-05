@@ -359,9 +359,6 @@ void PointCloud::clear()
   gpu_data_.reset();
 
   if (getParentSceneNode()) {
-    for (auto const & renderable : renderables_) {
-      getParentSceneNode()->detachObject(renderable.get());
-    }
     getParentSceneNode()->needUpdate();
   }
 
@@ -879,9 +876,8 @@ void PointCloud::initializeRenderable(const PointCloudRenderablePtr & rend)
   rend->setCustomParameter(RVIZ_RENDERING_UP_PARAMETER, Ogre::Vector4(common_up_vector_));
   rend->setCustomParameter(
     RVIZ_RENDERING_VIEWPORT_HEIGHT_PARAMETER, Ogre::Vector4(600.0f, 0.0f, 0.0f, 0.0f));
-  if (getParentSceneNode() && !rend->isAttached()) {
-    getParentSceneNode()->attachObject(rend.get());
-  }
+  // Not attached to the scene node: _updateRenderQueue() queues the renderables, attaching them
+  // as well would draw them twice.
   renderables_.push_back(rend);
 }
 
