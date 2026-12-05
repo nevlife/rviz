@@ -56,6 +56,7 @@
 #include "rviz_common/uniform_string_stream.hpp"
 
 #include "gpu_image_converter.hpp"
+#include "pixel_buffer_upload.hpp"
 
 namespace rviz_default_plugins
 {
@@ -266,6 +267,14 @@ bool ROSImageTexture::update()
     if (width_ == texture_width_ && height_ == texture_height_ &&
       image_data.pixel_format_ == texture_format_)
     {
+      if (PixelBufferUpload::enabled()) {
+        if (!pixel_upload_) {
+          pixel_upload_ = std::make_unique<PixelBufferUpload>();
+        }
+        if (pixel_upload_->upload(texture_, width_, height_, image_data.pixel_format_, pixels)) {
+          return true;
+        }
+      }
       texture_->getBuffer()->blitFromMemory(
         Ogre::PixelBox(width_, height_, 1, image_data.pixel_format_, pixels));
     } else {

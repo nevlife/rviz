@@ -61,6 +61,7 @@ find_package(Qt5 REQUIRED COMPONENTS Widgets Test)
 
 find_package(geometry_msgs REQUIRED)
 
+find_package(OpenGL REQUIRED)
 find_package(gz_math_vendor REQUIRED)
 find_package(gz-math REQUIRED)
 
@@ -152,6 +153,7 @@ set(rviz_default_plugins_source_files
   src/rviz_default_plugins/displays/illuminance/illuminance_display.cpp
   src/rviz_default_plugins/displays/image/get_transport_from_topic.cpp
   src/rviz_default_plugins/displays/image/gpu_image_converter.cpp
+  src/rviz_default_plugins/displays/image/pixel_buffer_upload.cpp
   src/rviz_default_plugins/displays/image/image_display.cpp
   src/rviz_default_plugins/displays/image/ros_image_texture.cpp
   src/rviz_default_plugins/displays/interactive_markers/integer_action.cpp
@@ -268,6 +270,7 @@ target_link_libraries(rviz_default_plugins PUBLIC
 )
 
 target_link_libraries(rviz_default_plugins PRIVATE
+  OpenGL::GL
   gz-math::core
   resource_retriever::resource_retriever
 )
@@ -730,6 +733,22 @@ if(BUILD_TESTING)
   if(TARGET ros_image_texture_test)
     target_include_directories(ros_image_texture_test PRIVATE test)
     target_link_libraries(ros_image_texture_test
+      ${TEST_FIXTURE_WITH_MOCK_LIBRARIES}
+      ${sensor_msgs_TARGETS}
+      rviz_default_plugins
+      ogre_testing_environment
+    )
+  endif()
+
+  # The same tests with RVIZ_IMAGE_ASYNC_UPLOAD=1.
+  ament_add_gmock(ros_image_texture_async_upload_test
+    test/rviz_default_plugins/displays/image/ros_image_texture_test.cpp
+    ${TEST_FIXTURE_OBJECTS}
+    ${SKIP_DISPLAY_TESTS})
+  if(TARGET ros_image_texture_async_upload_test)
+    target_compile_definitions(ros_image_texture_async_upload_test PRIVATE RVIZ_TEST_ASYNC_UPLOAD)
+    target_include_directories(ros_image_texture_async_upload_test PRIVATE test)
+    target_link_libraries(ros_image_texture_async_upload_test
       ${TEST_FIXTURE_WITH_MOCK_LIBRARIES}
       ${sensor_msgs_TARGETS}
       rviz_default_plugins
