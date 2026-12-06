@@ -82,7 +82,6 @@ struct ImageData final
 };
 
 class GpuImageConverter;
-class PixelBufferUpload;
 
 class ROSImageTexture : public ROSImageTextureIface
 {
@@ -173,8 +172,6 @@ private:
   uint32_t downsample_max_width_ = 0;
   uint32_t downsample_max_height_ = 0;
   std::vector<uint8_t> downsampled_;
-  /// Set while RVIZ_IMAGE_ASYNC_UPLOAD=1, at the first image that can use it.
-  std::unique_ptr<PixelBufferUpload> pixel_upload_;
 };
 
 }  // namespace displays

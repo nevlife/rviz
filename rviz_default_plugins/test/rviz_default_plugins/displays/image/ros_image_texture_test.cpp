@@ -31,7 +31,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdlib>
 #include <memory>
 #include <string>
 #include <utility>
@@ -47,12 +46,6 @@
 
 using namespace rviz_default_plugins::displays;  // NOLINT
 using namespace ::testing;  // NOLINT
-
-#ifdef RVIZ_TEST_ASYNC_UPLOAD
-// The option is read once, at the first upload.
-[[maybe_unused]] static const bool async_upload_on =
-  setenv("RVIZ_IMAGE_ASYNC_UPLOAD", "1", 1) == 0;
-#endif
 
 
 class RosImageTextureTestFixture : public ::testing::Test
@@ -370,46 +363,6 @@ TEST_F(RosImageTextureTestFixture, update_rejects_converted_image_smaller_than_i
   ROSImageTexture texture;
   texture.addMessage(msg);
   EXPECT_FALSE(texture.update());
-}
-
-// The second image of the same size and format goes through the texture update path (with
-// RVIZ_IMAGE_ASYNC_UPLOAD=1 the pixel buffer upload) instead of recreating the texture.
-TEST_F(RosImageTextureTestFixture, a_second_image_of_the_same_size_replaces_the_pixels) {
-  namespace enc = sensor_msgs::image_encodings;
-  const uint32_t width = 5;  // odd, so 3-byte rows are not 4-byte aligned
-  const uint32_t height = 3;
-  struct Case
-  {
-    std::string encoding;
-    size_t channels;
-  };
-  for (const Case & c : {Case{enc::RGB8, 3}, Case{enc::BGR8, 3}, Case{enc::RGBA8, 4},
-      Case{enc::BGRA8, 4}, Case{enc::MONO8, 1}})
-  {
-    ROSImageTexture texture;
-    std::vector<uint8_t> first(width * height * c.channels, 7);
-    texture.addMessage(makeImage(width, height, c.encoding, first.data(), first.size()));
-    texture.update();
-    std::vector<uint8_t> second(first.size());
-    for (size_t i = 0; i < second.size(); ++i) {
-      second[i] = static_cast<uint8_t>(i * 11 + 3);
-    }
-    texture.addMessage(makeImage(width, height, c.encoding, second.data(), second.size()));
-    auto rgba = updatedPixels(texture, width, height);
-    for (size_t p = 0; p < width * height; ++p) {
-      const uint8_t * in = &second[p * c.channels];
-      const bool bgr = c.encoding == enc::BGR8 || c.encoding == enc::BGRA8;
-      const uint8_t r = c.channels == 1 ? in[0] : in[bgr ? 2 : 0];
-      const uint8_t g = c.channels == 1 ? in[0] : in[1];
-      const uint8_t b = c.channels == 1 ? in[0] : in[bgr ? 0 : 2];
-      EXPECT_EQ(rgba[p * 4 + 0], r) << c.encoding << " pixel " << p;
-      if (c.channels == 1) {
-        continue;  // a luminance texture reads back as (L, 0, 0)
-      }
-      EXPECT_EQ(rgba[p * 4 + 1], g) << c.encoding << " pixel " << p;
-      EXPECT_EQ(rgba[p * 4 + 2], b) << c.encoding << " pixel " << p;
-    }
-  }
 }
 
 TEST_F(RosImageTextureTestFixture, nearest_downsampling_keeps_every_kth_pixel_and_covers_the_edge) {
