@@ -31,9 +31,7 @@
 
 #include <pthread.h>
 
-#include <cstdlib>
 #include <stdexcept>
-#include <string>
 #include <unordered_set>
 #include <utility>
 
@@ -238,28 +236,6 @@ void GuiDispatchExecutor::take(const Ready & ready)
   }
 }
 
-bool GuiDispatchExecutor::latestOnly()
-{
-  static const bool on = [] {
-      const char * value = std::getenv("RVIZ_LATEST_ONLY");
-      return value != nullptr && std::string(value) == "1";
-    }();
-  return on;
-}
-
-std::chrono::nanoseconds GuiDispatchExecutor::budget()
-{
-  static const std::chrono::nanoseconds value = [] {
-      const char * text = std::getenv("RVIZ_DISPATCH_BUDGET_MS");
-      if (text == nullptr) {
-        return std::chrono::nanoseconds(std::chrono::milliseconds(10));
-      }
-      const double ms = std::atof(text);
-      return std::chrono::nanoseconds(static_cast<int64_t>(ms > 0.0 ? ms * 1e6 : 0.0));
-    }();
-  return value;
-}
-
 void GuiDispatchExecutor::take_message(const Ready & ready)
 {
   std::shared_ptr<rcl_subscription_t> handle;
@@ -274,8 +250,7 @@ void GuiDispatchExecutor::take_message(const Ready & ready)
       return;
     }
     const auto qos = sub->get_actual_qos().get_rmw_qos_profile();
-    limit = latestOnly() ? 1 :
-      qos.history == RMW_QOS_POLICY_HISTORY_KEEP_LAST ? qos.depth : 0;
+    limit = qos.history == RMW_QOS_POLICY_HISTORY_KEEP_LAST ? qos.depth : 0;
     switch (sub->get_delivered_message_kind()) {
       case rclcpp::DeliveredMessageKind::ROS_MESSAGE:
         msg = sub->create_message();

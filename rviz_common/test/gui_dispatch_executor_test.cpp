@@ -30,7 +30,6 @@
 #include <gmock/gmock.h>
 
 #include <chrono>
-#include <cstdlib>
 #include <functional>
 #include <memory>
 #include <thread>
@@ -44,12 +43,6 @@
 using namespace ::testing;  // NOLINT
 using rviz_common::ros_integration::GuiDispatchExecutor;
 using std_msgs::msg::Int32;
-
-#ifdef RVIZ_TEST_LATEST_ONLY
-// Both options are read once, at their first use.
-[[maybe_unused]] static const bool options_on =
-  setenv("RVIZ_LATEST_ONLY", "1", 1) == 0 && setenv("RVIZ_DISPATCH_BUDGET_MS", "2.5", 1) == 0;
-#endif
 
 class GuiDispatchExecutorTest : public Test
 {
@@ -118,7 +111,6 @@ protected:
   std::vector<std::thread::id> threads_;
 };
 
-#ifndef RVIZ_TEST_LATEST_ONLY
 TEST_F(GuiDispatchExecutorTest, takes_on_its_thread_and_runs_callbacks_in_dispatch) {
   auto sub = subscribe(10);
   executor_->start();
@@ -143,27 +135,6 @@ TEST_F(GuiDispatchExecutorTest, keeps_the_newest_messages_up_to_the_history_dept
   dispatchAll();
   EXPECT_THAT(values_, ElementsAre(3, 4));
 }
-
-TEST_F(GuiDispatchExecutorTest, dispatch_budget_defaults_to_10_ms) {
-  EXPECT_THAT(GuiDispatchExecutor::latestOnly(), IsFalse());
-  EXPECT_THAT(GuiDispatchExecutor::budget(), Eq(std::chrono::milliseconds(10)));
-}
-#else
-TEST_F(GuiDispatchExecutorTest, latest_only_keeps_one_message_per_subscription) {
-  auto sub = subscribe(10);
-  executor_->start();
-  publish(5);
-  ASSERT_TRUE(waitFor([&]() {return values_.empty() && executor_->pending() == 1;}));
-  std::this_thread::sleep_for(std::chrono::milliseconds(200));
-  EXPECT_THAT(executor_->pending(), Eq(1u));
-  dispatchAll();
-  EXPECT_THAT(values_, ElementsAre(4));
-}
-
-TEST_F(GuiDispatchExecutorTest, dispatch_budget_reads_milliseconds) {
-  EXPECT_THAT(GuiDispatchExecutor::budget(), Eq(std::chrono::microseconds(2500)));
-}
-#endif
 
 TEST_F(GuiDispatchExecutorTest, drops_messages_of_a_destroyed_subscription) {
   auto sub = subscribe(10);
@@ -196,8 +167,7 @@ TEST_F(GuiDispatchExecutorTest, stop_discards_pending_work) {
   auto sub = subscribe(10);
   executor_->start();
   publish(2);
-  const size_t waiting = GuiDispatchExecutor::latestOnly() ? 1u : 2u;
-  ASSERT_TRUE(waitFor([&]() {return executor_->pending() == waiting;}));
+  ASSERT_TRUE(waitFor([&]() {return executor_->pending() == 2;}));
   executor_->stop();
   EXPECT_THAT(executor_->pending(), Eq(0u));
   executor_->dispatch(std::chrono::milliseconds(10));
