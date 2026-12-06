@@ -75,15 +75,8 @@ using namespace ::testing;  // NOLINT
 [[maybe_unused]] static const bool geometry_shaders_on = setenv("RVIZ_POINT_CLOUD_GEOMETRY_SHADER", "1", 1) == 0;
 #endif
 
-#ifdef RVIZ_TEST_SHARED_MATERIALS
-// The option is read once, at the first point cloud.
-[[maybe_unused]] static const bool shared_materials_on = setenv("RVIZ_POINT_CLOUD_SHARED_MATERIALS", "1", 1) == 0;
-static const char * const point_material_pattern = "^rviz/PointCloudPoint/Opaque$";
-static const char * const tile_material_pattern = "^rviz/PointCloudTile/Opaque$";
-#else
 static const char * const point_material_pattern = "^PointCloudMaterial\\d+Point$";
 static const char * const tile_material_pattern = "^PointCloudMaterial\\d+Tiles$";
-#endif
 
 class PointCloudTestFixture : public ::testing::Test
 {
@@ -703,51 +696,6 @@ TEST_F(GpuPointCloudTestFixture, a_point_stride_draws_every_nth_point_of_the_sam
   EXPECT_THAT(points[1].position.x, Eq(gpu_square[3].x));
   EXPECT_THAT(points[1].position.y, Eq(gpu_square[3].y));
 }
-
-#ifdef RVIZ_TEST_SHARED_MATERIALS
-TEST_F(PointCloudTestFixture, point_clouds_share_materials_and_alpha_only_changes_its_own_cloud) {
-  ASSERT_TRUE(shared_materials_on);
-  auto first = std::make_shared<rviz_rendering::PointCloud>();
-  auto second = std::make_shared<rviz_rendering::PointCloud>();
-  for (auto cloud : {first, second}) {
-    cloud->setRenderMode(rviz_rendering::PointCloud::RM_FLAT_SQUARES);
-    cloud->addPoints(singlePointArray.begin(), singlePointArray.end());
-  }
-  auto material = [](const std::shared_ptr<rviz_rendering::PointCloud> & cloud) {
-      return cloud->getRenderables().front()->getMaterial();
-    };
-  EXPECT_THAT(material(first), Eq(material(second)));
-
-  first->setAlpha(0.5f);
-
-  EXPECT_THAT(material(first), Ne(material(second)));
-  EXPECT_FALSE(material(first)->getBestTechnique()->getPass(0)->getDepthWriteEnabled());
-  EXPECT_TRUE(material(second)->getBestTechnique()->getPass(0)->getDepthWriteEnabled());
-}
-
-TEST_F(GpuPointCloudTestFixture, gpu_point_clouds_share_materials_and_alpha_only_changes_its_own) {
-  auto first = std::make_shared<rviz_rendering::PointCloud>();
-  auto second = std::make_shared<rviz_rendering::PointCloud>();
-  for (auto cloud : {first, second}) {
-    cloud->setRenderMode(rviz_rendering::PointCloud::RM_FLAT_SQUARES);
-    cloud->setGpuPoints(gpuRecords(gpu_square), 4, gpuLayout(), {});
-  }
-  auto material = [](const std::shared_ptr<rviz_rendering::PointCloud> & cloud) {
-      return cloud->getRenderables().front()->getMaterial();
-    };
-  EXPECT_THAT(material(first), Eq(material(second)));
-  EXPECT_THAT(material(first)->getName(), StartsWith("rviz/PointCloudGpuFlatSquare/"));
-
-  first->setAlpha(0.5f);
-
-  EXPECT_THAT(material(first), Ne(material(second)));
-  EXPECT_FALSE(material(first)->getBestTechnique()->getPass(0)->getDepthWriteEnabled());
-  EXPECT_TRUE(material(second)->getBestTechnique()->getPass(0)->getDepthWriteEnabled());
-
-  second.reset();
-  EXPECT_TRUE(material(first)->isLoaded());
-}
-#endif
 
 #ifdef RVIZ_TEST_GEOMETRY_SHADERS
 static const std::vector<std::string> kGeometryShaderMaterials = {

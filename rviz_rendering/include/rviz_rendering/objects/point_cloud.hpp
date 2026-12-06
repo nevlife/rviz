@@ -400,8 +400,6 @@ private:
 
   void fillHardwareBuffers(uint32_t first_point);
   void createGpuMaterials();
-  void cloneMaterials();
-  void useSharedMaterials(bool alpha_blending);
   Ogre::MaterialPtr getGpuMaterial(RenderMode mode);
   void rebuildGpuRenderable();
   void applyGpuColor();
