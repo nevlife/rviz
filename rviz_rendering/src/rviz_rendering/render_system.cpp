@@ -400,11 +400,15 @@ RenderSystem::setupResources()
     Ogre::ResourceGroupManager::getSingleton().addResourceLocation(
       rviz_path + (metal ? "/ogre_media/materials/metal" : "/ogre_media/materials/glsl150core"),
       "FileSystem", "rviz_rendering", true);
-    // RTShaderSystem library for GL3Plus; the Metal default shaders and their header.
+    // Ogre looks these up in its internal group: OgreUnifiedShader.h and the Metal default
+    // shaders (ShadowVolume), and the RTShaderSystem library for GL3Plus.
+    const std::string media = get_ogre_plugin_directory() + "../../Media/";
     Ogre::ResourceGroupManager::getSingleton().addResourceLocation(
-      get_ogre_plugin_directory() +
-      (metal ? "../../Media/ShadowVolume" : "../../Media/RTShaderLib/GLSL"),
-      "FileSystem", "rviz_rendering");
+      media + "ShadowVolume", "FileSystem", Ogre::RGN_INTERNAL);
+    if (!metal) {
+      Ogre::ResourceGroupManager::getSingleton().addResourceLocation(
+        media + "RTShaderLib/GLSL", "FileSystem", Ogre::RGN_INTERNAL);
+    }
   }
   // Add resources that depend on a specific glsl version.
   // Unfortunately, Ogre doesn't have a notion of glsl versions so we can't go

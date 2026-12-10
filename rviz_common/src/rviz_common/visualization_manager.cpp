@@ -131,6 +131,28 @@ void log_frame(int64_t start_ns, int64_t render_start_ns, int64_t end_ns)
   last_cpu = cpu;
 }
 
+/// RVIZ_SCREENSHOT=<prefix>: after RVIZ_SCREENSHOT_FRAME frames (default 300), write every
+/// Ogre render window to <prefix>_<n>.png once. Checks what the render system really drew.
+void save_screenshots(Ogre::Root * root, int frame)
+{
+  static const char * prefix = std::getenv("RVIZ_SCREENSHOT");
+  static const int at = [] {
+      const char * v = std::getenv("RVIZ_SCREENSHOT_FRAME");
+      return v != nullptr ? std::atoi(v) : 300;
+    }();
+  if (prefix == nullptr || frame != at) {
+    return;
+  }
+  int n = 0;
+  auto targets = root->getRenderSystem()->getRenderTargetIterator();
+  while (targets.hasMoreElements()) {
+    auto * window = dynamic_cast<Ogre::RenderWindow *>(targets.getNext());
+    if (window != nullptr && window->getWidth() > 1) {
+      window->writeContentsToFile(std::string(prefix) + "_" + std::to_string(n++) + ".png");
+    }
+  }
+}
+
 }  // namespace
 
 using rviz_common::properties::ColorProperty;
@@ -445,6 +467,7 @@ void VisualizationManager::onUpdate()
     const int64_t render_start_ns = steady_ns();
     ogre_root_->renderOneFrame();
     log_frame(update_start_ns, render_start_ns, steady_ns());
+    save_screenshots(ogre_root_, frame_count_);
   }
 }
 
