@@ -147,7 +147,8 @@ void save_screenshots(Ogre::Root * root, int frame)
   auto targets = root->getRenderSystem()->getRenderTargetIterator();
   while (targets.hasMoreElements()) {
     auto * window = dynamic_cast<Ogre::RenderWindow *>(targets.getNext());
-    if (window != nullptr && window->getWidth() > 1) {
+    // Only windows that render a camera; the others have no viewport to read back.
+    if (window != nullptr && window->getWidth() > 1 && window->getNumViewports() > 0) {
       window->writeContentsToFile(std::string(prefix) + "_" + std::to_string(n++) + ".png");
     }
   }
