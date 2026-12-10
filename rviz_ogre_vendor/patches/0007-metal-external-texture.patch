@@ -1,0 +1,53 @@
+diff --git a/RenderSystems/Metal/include/OgreMetalTexture.h b/RenderSystems/Metal/include/OgreMetalTexture.h
+index c91250c..3c0a933 100644
+--- a/RenderSystems/Metal/include/OgreMetalTexture.h
++++ b/RenderSystems/Metal/include/OgreMetalTexture.h
+@@ -45,6 +45,7 @@ namespace Ogre
+     protected:
+         id<MTLTexture>  mTexture;
+         id<MTLTexture>  mMsaaTexture;
++        id<MTLTexture>  mExternalTexture;
+         MetalDevice     *mDevice;
+ 
+         MTLTextureType getMetalTextureTarget(void) const;
+@@ -65,6 +66,10 @@ namespace Ogre
+         id<MTLTexture> getTextureForSampling( MetalRenderSystem *renderSystem );
+ 
+         MetalDevice* getOwnerDevice(void) const             { return mDevice; }
++
++        /// Sample `texture` instead of the own one; nil goes back to the own one.
++        /// The caller keeps whatever backs `texture` alive while the GPU may read it.
++        void _setExternalTexture( id<MTLTexture> texture )  { mExternalTexture = texture; }
+     };
+ }
+ 
+diff --git a/RenderSystems/Metal/src/OgreMetalTexture.mm b/RenderSystems/Metal/src/OgreMetalTexture.mm
+index f6fe3d1..7216e2e 100644
+--- a/RenderSystems/Metal/src/OgreMetalTexture.mm
++++ b/RenderSystems/Metal/src/OgreMetalTexture.mm
+@@ -51,6 +51,7 @@ static uint32 getMaxMipmapCount(uint32 w, uint32 h, uint32 d) {
+                                 MetalDevice *device ) :
+         Texture(creator, name, handle, group, isManual, loader),
+         mTexture( 0 ),
++        mExternalTexture( 0 ),
+         mDevice( device )
+     {
+         mMipmapsHardwareGenerated = true;
+@@ -170,6 +171,7 @@ static uint32 getMaxMipmapCount(uint32 w, uint32 h, uint32 d) {
+     void MetalTexture::freeInternalResourcesImpl(void)
+     {
+         mTexture = 0;
++        mExternalTexture = 0;
+     }
+     //-----------------------------------------------------------------------------------
+     void MetalTexture::createSurfaceList(void)
+@@ -215,6 +217,9 @@ static uint32 getMaxMipmapCount(uint32 w, uint32 h, uint32 d) {
+     //-----------------------------------------------------------------------------------
+     id<MTLTexture> MetalTexture::getTextureForSampling( MetalRenderSystem *renderSystem )
+     {
++        if( mExternalTexture )
++            return mExternalTexture;
++
+         __unsafe_unretained id<MTLTexture> retVal = mTexture;
+ 
+         if( mUsage & TU_RENDERTARGET )

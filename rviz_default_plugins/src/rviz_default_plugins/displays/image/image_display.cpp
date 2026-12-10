@@ -28,6 +28,7 @@
  * POSSIBILITY OF SUCH DAMAGE.
  */
 
+#include <chrono>
 #include <memory>
 #include <string>
 #include <utility>
@@ -45,9 +46,11 @@
 #include <OgreViewport.h>
 
 #include "sensor_msgs/image_encodings.hpp"
+#include "sensor_msgs/msg/compressed_image.hpp"
 
 #include "rviz_common/display_context.hpp"
 #include "rviz_common/frame_manager_iface.hpp"
+#include "rviz_common/logging.hpp"
 #include "rviz_common/render_panel.hpp"
 #include "rviz_common/validate_floats.hpp"
 #include "rviz_common/uniform_string_stream.hpp"
@@ -60,11 +63,46 @@
 #include "rviz_default_plugins/displays/latency_log.hpp"
 #include "image_downsample_property.hpp"
 #include "rviz_default_plugins/displays/image/ros_image_texture_iface.hpp"
+#ifdef RVIZ_DEFAULT_PLUGINS_VT_DIRECT
+# include "vt_direct_image.hpp"
+#endif
 
 namespace rviz_default_plugins
 {
 namespace displays
 {
+
+#ifdef RVIZ_DEFAULT_PLUGINS_VT_DIRECT
+namespace
+{
+// Lets VtDirectImage bind its texture in the context that draws the panel.
+class VtDirectRectangle : public Ogre::Rectangle2D
+{
+public:
+  explicit VtDirectRectangle(const std::unique_ptr<VtDirectImage> & vt_direct)
+  : Ogre::Rectangle2D(true), vt_direct_(vt_direct) {}
+
+  bool preRender(Ogre::SceneManager * sm, Ogre::RenderSystem * rsys) override
+  {
+    if (vt_direct_) {
+      vt_direct_->preRender();
+    }
+    return Ogre::Rectangle2D::preRender(sm, rsys);
+  }
+
+  void postRender(Ogre::SceneManager * sm, Ogre::RenderSystem * rsys) override
+  {
+    Ogre::Rectangle2D::postRender(sm, rsys);
+    if (vt_direct_) {
+      vt_direct_->postRender();
+    }
+  }
+
+private:
+  const std::unique_ptr<VtDirectImage> & vt_direct_;
+};
+}  // namespace
+#endif
 
 ImageDisplay::ImageDisplay()
 : ImageDisplay(std::make_unique<ROSImageTexture>()) {}
@@ -135,13 +173,85 @@ ImageDisplay::~ImageDisplay() = default;
 
 void ImageDisplay::onEnable()
 {
-  ITDClass::subscribe();
+  subscribe();
 }
 
 void ImageDisplay::onDisable()
 {
-  ITDClass::unsubscribe();
+  unsubscribe();
   clear();
+}
+
+void ImageDisplay::subscribe()
+{
+#ifdef RVIZ_DEFAULT_PLUGINS_VT_DIRECT
+  if (isEnabled() && !topic_property_->isEmpty() &&
+    VtDirectImage::requested(topic_property_->getTopicStd()))
+  {
+    subscribeVtDirect();
+    return;
+  }
+#endif
+  ITDClass::subscribe();
+}
+
+void ImageDisplay::unsubscribe()
+{
+  vt_subscription_.reset();
+  ITDClass::unsubscribe();
+}
+
+void ImageDisplay::subscribeVtDirect()
+{
+#ifdef RVIZ_DEFAULT_PLUGINS_VT_DIRECT
+  using sensor_msgs::msg::CompressedImage;
+  if (!vt_direct_) {
+    vt_direct_ = std::make_unique<VtDirectImage>();
+  }
+  if (!vt_direct_->supported()) {
+    setStatus(
+      rviz_common::properties::StatusProperty::Error, "Topic",
+      QString::fromStdString("vtdirect: " + vt_direct_->error()));
+    return;
+  }
+  try {
+    rclcpp::Node::SharedPtr node = rviz_ros_node_.lock()->get_raw_node();
+    vt_subscription_ = node->create_subscription<CompressedImage>(
+      topic_property_->getTopicStd(), qos_profile,
+      [this](CompressedImage::ConstSharedPtr msg) {
+        if (!msg || !isEnabled()) {
+          return;
+        }
+        ++messages_received_;
+        QString topic_str = QString::number(messages_received_) + " messages received";
+        if (auto node_interface = rviz_ros_node_.lock()) {
+          const double duration =
+          (node_interface->get_raw_node()->now() - subscription_start_time_).seconds();
+          topic_str += " at " + QString::number(messages_received_ / duration, 'f', 1) + " hz.";
+        }
+        setStatus(rviz_common::properties::StatusProperty::Ok, "Topic", topic_str);
+        if (vt_direct_->addFrame(msg->data.data(), msg->data.size(), msg->header.stamp)) {
+          return;
+        }
+        // A frame VideoToolbox refuses (not a baseline JPEG) is dropped.
+        const auto now = std::chrono::steady_clock::now();
+        if (now - vt_warning_time_ > std::chrono::seconds(5)) {
+          vt_warning_time_ = now;
+          const std::string text = "vtdirect: frame not shown (" + vt_direct_->error() + ")";
+          RVIZ_COMMON_LOG_WARNING(text);
+          setStatus(
+            rviz_common::properties::StatusProperty::Warn, "Image",
+            QString::fromStdString(text));
+        }
+      });
+    subscription_start_time_ = node->now();
+    setStatus(rviz_common::properties::StatusProperty::Ok, "Topic", "OK");
+  } catch (rclcpp::exceptions::InvalidTopicNameError & e) {
+    setStatus(
+      rviz_common::properties::StatusProperty::Error, "Topic",
+      QString("Error subscribing: ") + e.what());
+  }
+#endif
 }
 
 void ImageDisplay::updateLinearInput()
@@ -173,6 +283,9 @@ void ImageDisplay::updateNormalizeOptions()
 void ImageDisplay::clear()
 {
   texture_->clear();
+  if (vt_direct_) {
+    vt_direct_->clear();
+  }
 }
 
 void ImageDisplay::update(float wall_dt, float ros_dt)
@@ -184,18 +297,33 @@ void ImageDisplay::update(float wall_dt, float ros_dt)
   }
   try {
     downsample_property_->apply(*texture_, *render_panel_);
-    if (texture_->update()) {
-      if (auto image = texture_->getImage()) {
-        logLatency("image", image->header.stamp);
+    float img_width = 0.0f;
+    float img_height = 0.0f;
+    if (vt_subscription_) {
+      builtin_interfaces::msg::Time stamp;
+      if (vt_direct_->update(&stamp)) {
+        logLatency("image", stamp);
       }
+      img_width = vt_direct_->width();
+      img_height = vt_direct_->height();
+    } else {
+      if (texture_->update()) {
+        if (auto image = texture_->getImage()) {
+          logLatency("image", image->header.stamp);
+        }
+      }
+      img_width = texture_->getWidth();
+      img_height = texture_->getHeight();
+    }
+    const bool vt_material = vt_subscription_ && img_width > 0;
+    if (vt_material != vt_material_) {
+      vt_material_ = vt_material;
+      screen_rect_->setMaterial(vt_material ? vt_direct_->material() : material_);
     }
 
     // make sure the aspect ratio of the image is preserved
     float win_width = render_panel_->width();
     float win_height = render_panel_->height();
-
-    float img_width = texture_->getWidth();
-    float img_height = texture_->getHeight();
 
     if (img_width != 0 && img_height != 0 && win_width != 0 && win_height != 0) {
       float img_aspect = img_width / img_height;
@@ -248,7 +376,11 @@ void ImageDisplay::setupScreenRectangle()
   rviz_common::UniformStringStream ss;
   ss << "ImageDisplayObject" << count++;
 
+#ifdef RVIZ_DEFAULT_PLUGINS_VT_DIRECT
+  screen_rect_ = std::make_unique<VtDirectRectangle>(vt_direct_);
+#else
   screen_rect_ = std::make_unique<Ogre::Rectangle2D>(true);
+#endif
   screen_rect_->setRenderQueueGroup(Ogre::RENDER_QUEUE_OVERLAY - 1);
   screen_rect_->setCorners(-1.0f, 1.0f, 1.0f, -1.0f);
 

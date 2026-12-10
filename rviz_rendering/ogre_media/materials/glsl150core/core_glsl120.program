@@ -94,6 +94,19 @@ fragment_program rviz/glsl120/flat_color_circle.frag glsl
 }
 
 
+fragment_program rviz/glsl120/image_rect.frag glsl
+{
+  source image_rect.frag
+}
+
+vertex_program rviz/glsl120/image_rect.vert glsl
+{
+  source image_rect.vert
+  default_params {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+  }
+}
+
 fragment_program rviz/glsl120/indexed_8bit_image.frag glsl
 {
   source indexed_8bit_image.frag

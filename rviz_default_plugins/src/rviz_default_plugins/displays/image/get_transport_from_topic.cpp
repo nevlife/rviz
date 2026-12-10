@@ -54,9 +54,11 @@ std::string getTransportFromTopic(const std::string & topic)
   const std::string transport = topic.substr(topic.find_last_of('/') + 1);
   // RVIZ_COMPRESSED_TRANSPORT names another plugin that reads the compressed topic,
   // such as the macOS hardware JPEG decoder (vtcompressed).
+  // vtdirect is not a plugin: the Image display reads the topic itself (vt_direct_image.mm),
+  // other displays get the same decoder through vtcompressed.
   const char * compressed = std::getenv("RVIZ_COMPRESSED_TRANSPORT");
   if (transport == "compressed" && compressed != nullptr && compressed[0] != '\0') {
-    return compressed;
+    return std::string(compressed) == "vtdirect" ? "vtcompressed" : compressed;
   }
   return transport;
 }

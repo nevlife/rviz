@@ -33,6 +33,7 @@
 #define RVIZ_DEFAULT_PLUGINS__DISPLAYS__IMAGE__IMAGE_DISPLAY_HPP_
 
 #ifndef Q_MOC_RUN  // See: https://bugreports.qt-project.org/browse/QTBUG-22829
+# include <chrono>
 # include <memory>
 # include <string>
 
@@ -66,6 +67,7 @@ namespace displays
 {
 
 class ImageDownsampleProperty;
+class VtDirectImage;
 
 /**
  * \class ImageDisplay
@@ -98,9 +100,13 @@ protected:
   /* This is called by incomingMessage(). */
   void processMessage(sensor_msgs::msg::Image::ConstSharedPtr msg) override;
 
+  void subscribe() override;
+  void unsubscribe() override;
+
 private:
   void setupScreenRectangle();
   void setupRenderPanel();
+  void subscribeVtDirect();
 
   void clear();
 
@@ -119,6 +125,12 @@ private:
   std::unique_ptr<ImageDownsampleProperty> downsample_property_;
   bool got_float_image_;
   bool got_bayer_image_;
+
+  // RVIZ_COMPRESSED_TRANSPORT=vtdirect: JPEG frames shown without a CPU copy (macOS).
+  std::unique_ptr<VtDirectImage> vt_direct_;
+  std::shared_ptr<rclcpp::SubscriptionBase> vt_subscription_;
+  bool vt_material_ = false;
+  std::chrono::steady_clock::time_point vt_warning_time_;
 };
 
 }  // namespace displays

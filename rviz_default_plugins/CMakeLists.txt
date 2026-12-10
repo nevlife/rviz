@@ -79,6 +79,10 @@ find_package(tf2_geometry_msgs REQUIRED)
 find_package(tf2_ros REQUIRED)
 find_package(urdf REQUIRED)
 find_package(visualization_msgs REQUIRED)
+if(APPLE)
+  # RVIZ_COMPRESSED_TRANSPORT=vtdirect: hardware JPEG decoding straight into a texture.
+  find_package(vt_image_transport QUIET)
+endif()
 
 set(rviz_default_plugins_headers_to_moc
   include/rviz_default_plugins/displays/accel/accel_display.hpp
@@ -272,6 +276,17 @@ target_link_libraries(rviz_default_plugins PRIVATE
   gz-math::core
   resource_retriever::resource_retriever
 )
+
+if(vt_image_transport_FOUND)
+  set(vt_direct_source src/rviz_default_plugins/displays/image/vt_direct_image.mm)
+  target_sources(rviz_default_plugins PRIVATE ${vt_direct_source})
+  set_source_files_properties(${vt_direct_source} PROPERTIES
+    COMPILE_OPTIONS "-x;objective-c++;-fobjc-arc;-Wno-pedantic")
+  target_compile_definitions(rviz_default_plugins PRIVATE RVIZ_DEFAULT_PLUGINS_VT_DIRECT)
+  target_link_libraries(rviz_default_plugins PRIVATE
+    vt_image_transport::vt_jpeg_decoder
+    "-framework CoreVideo" "-framework IOSurface" "-framework Metal" "-framework OpenGL")
+endif()
 
 # Causes the visibility macros to use dllexport rather than dllimport,
 # which is appropriate when building the dll but not consuming it.
