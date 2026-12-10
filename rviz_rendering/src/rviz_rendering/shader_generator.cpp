@@ -5,6 +5,8 @@
 
 #include <OgreCamera.h>
 #include <OgreMaterialManager.h>
+#include <OgreRenderable.h>
+#include <OgreRenderOperation.h>
 #include <OgreTechnique.h>
 #include <OgreViewport.h>
 #include <OgreRTShaderSystem.h>
@@ -22,7 +24,7 @@ class TechniqueResolver : public Ogre::MaterialManager::Listener
 public:
   Ogre::Technique * handleSchemeNotFound(
     unsigned short, const Ogre::String & scheme, Ogre::Material * material,
-    unsigned short, const Ogre::Renderable *) override
+    unsigned short, const Ogre::Renderable * renderable) override
   {
     using Ogre::RTShader::ShaderGenerator;
     if (scheme != ShaderGenerator::DEFAULT_SCHEME_NAME) {
@@ -38,6 +40,15 @@ public:
     }
     if (source == nullptr || programmable(source)) {
       return nullptr;
+    }
+    // Fixed-function GL draws the vertex colour when lighting is off; RTSS reads it only
+    // when the pass tracks it, so track it for renderables that have one.
+    if (has_vertex_colour(renderable)) {
+      for (Ogre::Pass * pass : source->getPasses()) {
+        if (!pass->getLightingEnabled() && pass->getVertexColourTracking() == Ogre::TVC_NONE) {
+          pass->setVertexColourTracking(Ogre::TVC_DIFFUSE | Ogre::TVC_AMBIENT);
+        }
+      }
     }
     auto & generator = ShaderGenerator::getSingleton();
     if (!generator.createShaderBasedTechnique(
@@ -55,6 +66,17 @@ public:
   }
 
 private:
+  static bool has_vertex_colour(const Ogre::Renderable * renderable)
+  {
+    if (renderable == nullptr) {
+      return false;
+    }
+    Ogre::RenderOperation op;
+    const_cast<Ogre::Renderable *>(renderable)->getRenderOperation(op);
+    return op.vertexData != nullptr &&
+           op.vertexData->vertexDeclaration->findElementBySemantic(Ogre::VES_DIFFUSE) != nullptr;
+  }
+
   static bool programmable(const Ogre::Technique * technique)
   {
     for (const Ogre::Pass * pass : technique->getPasses()) {
