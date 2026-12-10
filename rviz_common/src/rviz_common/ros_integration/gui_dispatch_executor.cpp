@@ -81,7 +81,11 @@ void GuiDispatchExecutor::start()
 {
   thread_ = std::thread(
     [this]() {
+#ifdef __APPLE__
+      pthread_setname_np("rviz_ros");  // macOS names only the calling thread
+#else
       pthread_setname_np(pthread_self(), "rviz_ros");
+#endif
       spin();
     });
 }
