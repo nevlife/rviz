@@ -29,6 +29,7 @@
  */
 
 #include "ogre_render_window_impl.hpp"
+#include "shader_generator.hpp"
 
 #include <cstdlib>
 #include <functional>
@@ -242,6 +243,7 @@ RenderWindowImpl::initialize()
 
   if (ogre_camera_) {
     ogre_viewport_ = ogre_render_window_->addViewport(ogre_camera_);
+    attachShaderGenerator(ogre_viewport_);
     auto bg_color = Ogre::ColourValue(0.937254902f, 0.921568627f, 0.905882353f);  // Qt background
     ogre_viewport_->setBackgroundColour(bg_color);
 

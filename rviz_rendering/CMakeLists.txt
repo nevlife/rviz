@@ -80,6 +80,7 @@ add_library(rviz_rendering SHARED
   src/rviz_rendering/render_system.cpp
   src/rviz_rendering/render_window.cpp
   src/rviz_rendering/resource_config.cpp
+  src/rviz_rendering/shader_generator.cpp
   src/rviz_rendering/software_renderer.cpp
   src/rviz_rendering/mesh_loader_helpers/assimp_loader.cpp
   src/rviz_rendering/string_helper.cpp
@@ -117,6 +118,14 @@ target_link_libraries(rviz_rendering PRIVATE
   assimp::assimp
   resource_retriever::resource_retriever
 )
+
+# RTShaderSystem draws fixed-function materials on GL3Plus. rviz_ogre_vendor builds it but
+# exports no target for it.
+find_library(RVIZ_OGRE_RTSS_LIBRARY OgreRTShaderSystem
+  PATHS "${rviz_ogre_vendor_DIR}/../../../opt/rviz_ogre_vendor/lib" NO_DEFAULT_PATH REQUIRED)
+target_link_libraries(rviz_rendering PRIVATE ${RVIZ_OGRE_RTSS_LIBRARY})
+target_include_directories(rviz_rendering PRIVATE
+  "${rviz_ogre_vendor_DIR}/../../../opt/rviz_ogre_vendor/include/OGRE/RTShaderSystem")
 
 target_include_directories(rviz_rendering
   PUBLIC

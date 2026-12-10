@@ -1,0 +1,76 @@
+--- a/RenderSystems/Metal/include/OgreMetalRenderWindow.h	2026-12-11 01:10:58
++++ b/RenderSystems/Metal/include/OgreMetalRenderWindow.h	2026-12-11 01:10:58
+@@ -49,6 +49,7 @@
+         OgreMetalView       *mMetalView;
+ #if OGRE_PLATFORM != OGRE_PLATFORM_APPLE_IOS
+         NSWindow            *mWindow;
++        NSView              *mParentView;
+         id                  mResizeObserver;
+ #endif
+ 
+--- a/RenderSystems/Metal/src/OgreMetalRenderWindow.mm	2026-12-11 01:10:58
++++ b/RenderSystems/Metal/src/OgreMetalRenderWindow.mm	2026-12-11 01:10:58
+@@ -213,8 +213,19 @@
+             opt = miscParams->find("externalWindowHandle");
+             if( opt != end )
+             {
+-                LogManager::getSingleton().logMessage("Mac Cocoa Window: Rendering on an external NSWindow*");
+-                mWindow = (__bridge NSWindow*)reinterpret_cast<void*>(StringConverter::parseSizeT(opt->second));
++                id handle = (__bridge id)reinterpret_cast<void*>(StringConverter::parseSizeT(opt->second));
++                if( [handle isKindOfClass:[NSView class]] )
++                {
++                    // Embedded in a view of another toolkit (Qt): draw inside that view only.
++                    LogManager::getSingleton().logMessage("Mac Cocoa Window: Rendering on an external NSView*");
++                    mParentView = (NSView*)handle;
++                    mWindow = mParentView.window;
++                }
++                else
++                {
++                    LogManager::getSingleton().logMessage("Mac Cocoa Window: Rendering on an external NSWindow*");
++                    mWindow = (NSWindow*)handle;
++                }
+                 assert( mWindow &&
+                        "Unable to get a pointer to the parent NSWindow."
+                        "Was the 'externalWindowHandle' parameter set correctly in the call to createRenderWindow()?");
+@@ -234,16 +245,18 @@
+         frame.size.width = mWidth;
+         frame.size.height = mHeight;
+ #else
+-        frame = [mWindow.contentView bounds];
+-        mContentScalingFactor = mWindow.backingScaleFactor;
++        if( !mParentView )
++            mParentView = mWindow.contentView;
++        frame = [mParentView bounds];
++        mContentScalingFactor = mWindow ? mWindow.backingScaleFactor : 1.0;
+ #endif
+         mMetalView = [[OgreMetalView alloc] initWithFrame:frame];
+ 
+ #if OGRE_PLATFORM != OGRE_PLATFORM_APPLE_IOS
+-        NSView *view = mWindow.contentView;
+-        [view addSubview:mMetalView];
++        mMetalView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
++        [mParentView addSubview:mMetalView];
+         mResizeObserver = [[NSNotificationCenter defaultCenter] addObserverForName:NSWindowDidResizeNotification object:mWindow queue:nil usingBlock:^(NSNotification *){
+-          mMetalView.frame = [mWindow.contentView bounds];
++          mMetalView.frame = [mParentView bounds];
+         }];
+ #endif
+ 
+@@ -285,7 +298,7 @@
+         frame.size.height   = height;
+         mMetalView.frame = frame;
+ #else
+-        mMetalView.frame = [mWindow.contentView bounds];
++        mMetalView.frame = [mParentView bounds];
+ #endif
+         detachDepthBuffer();
+     }
+@@ -298,7 +311,7 @@
+         frame.origin.y = top;
+         mMetalView.frame = frame;
+ #else
+-        mMetalView.frame = [mWindow.contentView bounds];
++        mMetalView.frame = [mParentView bounds];
+ #endif
+     }
+     //-------------------------------------------------------------------------

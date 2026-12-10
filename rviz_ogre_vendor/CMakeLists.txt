@@ -79,6 +79,8 @@ endif()
 if(APPLE)
   list(APPEND OGRE_CMAKE_ARGS -DOGRE_ENABLE_PRECOMPILED_HEADERS:BOOL=OFF)
   list(APPEND OGRE_CMAKE_ARGS -DCMAKE_OSX_ARCHITECTURES=arm64;x86_64)
+  # Metal render system, selected at run time with RVIZ_RENDER_SYSTEM=metal.
+  list(APPEND OGRE_CMAKE_ARGS -DOGRE_BUILD_RENDERSYSTEM_METAL:BOOL=TRUE)
 endif()
 
 ament_vendor(ogre_vendor

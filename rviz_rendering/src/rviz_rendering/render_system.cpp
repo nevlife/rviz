@@ -31,6 +31,7 @@
 
 #include "rviz_rendering/render_system.hpp"
 
+#include <cstdlib>
 #include <iostream>
 #include <map>
 #include <memory>
@@ -47,6 +48,7 @@
 #include "rviz_rendering/logging.hpp"
 #include "rviz_rendering/resource_config.hpp"
 
+#include "shader_generator.hpp"
 #include "software_renderer.hpp"
 #include "string_helper.hpp"
 
@@ -172,6 +174,13 @@ RenderSystem::RenderSystem()
   detectGlVersion();
   setupResources();
   Ogre::ResourceGroupManager::getSingleton().initialiseAllResourceGroups();
+  // GL3Plus has no fixed function; Metal has no RTSS writer and uses its own default shaders.
+  const auto * render_system = ogre_root_->getRenderSystem();
+  if (!render_system->getCapabilities()->hasCapability(Ogre::RSC_FIXED_FUNCTION) &&
+    render_system->getName().find("Metal") == std::string::npos)
+  {
+    initializeShaderGenerator("glsl");
+  }
 }
 
 void
@@ -226,7 +235,18 @@ RenderSystem::loadOgrePlugins()
 #if defined _WIN32 && !NDEBUG
   ogre_root_->loadPlugin(plugin_prefix + "RenderSystem_GL_d");
 #else
-  ogre_root_->loadPlugin(plugin_prefix + "RenderSystem_GL");
+  // RVIZ_RENDER_SYSTEM=gl3plus (OpenGL 3+ core) or metal; the default is the legacy OpenGL one.
+  const char * choice = std::getenv("RVIZ_RENDER_SYSTEM");
+  const std::string render_system = choice != nullptr ? choice : "";
+  if (render_system == "gl3plus") {
+    ogre_root_->loadPlugin(plugin_prefix + "RenderSystem_GL3Plus");
+  } else if (render_system == "metal") {
+    // Ogre turns on the Metal API validation layer unless this is already set.
+    setenv("METAL_DEVICE_WRAPPER_TYPE", "0", 0);
+    ogre_root_->loadPlugin(plugin_prefix + "RenderSystem_Metal");
+  } else {
+    ogre_root_->loadPlugin(plugin_prefix + "RenderSystem_GL");
+  }
 #endif
   ogre_root_->loadPlugin(plugin_prefix + "Codec_STBI");
 }
@@ -290,7 +310,8 @@ RenderSystem::setupRenderSystem()
   RVIZ_RENDERING_LOG_DEBUG(renderers_msg.substr(0, renderers_msg.length() - 1));
   std::vector<std::string> preferred_renderer_list = {
     "OpenGL 3+",
-    "OpenGL"
+    "OpenGL",
+    "Metal"
   };
   for (auto renderer_token : preferred_renderer_list) {
     for (const auto renderer : ogre_root_->getAvailableRenderers()) {
@@ -356,24 +377,40 @@ RenderSystem::setupResources()
     rviz_path + "/ogre_media/materials", "FileSystem", "rviz_rendering");
   Ogre::ResourceGroupManager::getSingleton().addResourceLocation(
     rviz_path + "/ogre_media/materials/scripts", "FileSystem", "rviz_rendering");
-  Ogre::ResourceGroupManager::getSingleton().addResourceLocation(
-    rviz_path + "/ogre_media/materials/glsl120", "FileSystem", "rviz_rendering");
-  Ogre::ResourceGroupManager::getSingleton().addResourceLocation(
-    rviz_path + "/ogre_media/materials/glsl120/include", "FileSystem", "rviz_rendering");
-  Ogre::ResourceGroupManager::getSingleton().addResourceLocation(
-    rviz_path + "/ogre_media/materials/glsl120/nogp", "FileSystem", "rviz_rendering");
-  // Geometry shaders used by the point cloud materials when the driver supports them.
-  // Only parsed here; PointCloud drops the techniques using them below GLSL 1.50, before
-  // they are compiled.
-  Ogre::ResourceGroupManager::getSingleton().addResourceLocation(
-    rviz_path + "/ogre_media/materials/glsl150", "FileSystem", "rviz_rendering");
-  Ogre::ResourceGroupManager::getSingleton().addResourceLocation(
-    rviz_path + "/ogre_media/materials/glsl150/include", "FileSystem", "rviz_rendering");
+  // Render systems without fixed function (GL3Plus, Metal) get the same program names from
+  // their own shader directory, so the material scripts stay the same.
+  const bool fixed_function =
+    ogre_root_->getRenderSystem()->getCapabilities()->hasCapability(Ogre::RSC_FIXED_FUNCTION);
+  const bool metal = ogre_root_->getRenderSystem()->getName().find("Metal") != std::string::npos;
+  if (fixed_function) {
+    Ogre::ResourceGroupManager::getSingleton().addResourceLocation(
+      rviz_path + "/ogre_media/materials/glsl120", "FileSystem", "rviz_rendering");
+    Ogre::ResourceGroupManager::getSingleton().addResourceLocation(
+      rviz_path + "/ogre_media/materials/glsl120/include", "FileSystem", "rviz_rendering");
+    Ogre::ResourceGroupManager::getSingleton().addResourceLocation(
+      rviz_path + "/ogre_media/materials/glsl120/nogp", "FileSystem", "rviz_rendering");
+    // Geometry shaders used by the point cloud materials when the driver supports them.
+    // Only parsed here; PointCloud drops the techniques using them below GLSL 1.50, before
+    // they are compiled.
+    Ogre::ResourceGroupManager::getSingleton().addResourceLocation(
+      rviz_path + "/ogre_media/materials/glsl150", "FileSystem", "rviz_rendering");
+    Ogre::ResourceGroupManager::getSingleton().addResourceLocation(
+      rviz_path + "/ogre_media/materials/glsl150/include", "FileSystem", "rviz_rendering");
+  } else {
+    Ogre::ResourceGroupManager::getSingleton().addResourceLocation(
+      rviz_path + (metal ? "/ogre_media/materials/metal" : "/ogre_media/materials/glsl150core"),
+      "FileSystem", "rviz_rendering", true);
+    // RTShaderSystem library for GL3Plus; the Metal default shaders and their header.
+    Ogre::ResourceGroupManager::getSingleton().addResourceLocation(
+      get_ogre_plugin_directory() +
+      (metal ? "../../Media/ShadowVolume" : "../../Media/RTShaderLib/GLSL"),
+      "FileSystem", "rviz_rendering");
+  }
   // Add resources that depend on a specific glsl version.
   // Unfortunately, Ogre doesn't have a notion of glsl versions so we can't go
   // the 'official' way of defining multiple schemes per material and let Ogre
   // decide which one to use.
-  if (getGlslVersion() >= 120) {
+  if (metal || getGlslVersion() >= 120) {
     Ogre::ResourceGroupManager::getSingleton().addResourceLocation(
       rviz_path + "/ogre_media/materials/scripts120", "FileSystem", "rviz_rendering");
     const std::string renderer_name =
@@ -382,9 +419,11 @@ RenderSystem::setupResources()
       RVIZ_RENDERING_LOG_INFO_STREAM(
         "Software renderer '" << renderer_name <<
           "': point clouds and images are converted on the CPU instead of in shaders.");
-    } else if (getGlslVersion() >= 130) {
-      Ogre::ResourceGroupManager::getSingleton().addResourceLocation(
-        rviz_path + "/ogre_media/materials/glsl130", "FileSystem", "rviz_rendering");
+    } else if (metal || getGlslVersion() >= 130) {
+      if (fixed_function) {
+        Ogre::ResourceGroupManager::getSingleton().addResourceLocation(
+          rviz_path + "/ogre_media/materials/glsl130", "FileSystem", "rviz_rendering");
+      }
       Ogre::ResourceGroupManager::getSingleton().addResourceLocation(
         rviz_path + "/ogre_media/materials/scripts130", "FileSystem", "rviz_rendering");
     }
