@@ -379,9 +379,10 @@ RenderSystem::setupResources()
     rviz_path + "/ogre_media/materials/scripts", "FileSystem", "rviz_rendering");
   // Render systems without fixed function (GL3Plus, Metal) get the same program names from
   // their own shader directory, so the material scripts stay the same.
-  const bool fixed_function =
-    ogre_root_->getRenderSystem()->getCapabilities()->hasCapability(Ogre::RSC_FIXED_FUNCTION);
+  // Ogre's Metal render system reports fixed function only to get past RTSS checks.
   const bool metal = ogre_root_->getRenderSystem()->getName().find("Metal") != std::string::npos;
+  const bool fixed_function = !metal &&
+    ogre_root_->getRenderSystem()->getCapabilities()->hasCapability(Ogre::RSC_FIXED_FUNCTION);
   if (fixed_function) {
     Ogre::ResourceGroupManager::getSingleton().addResourceLocation(
       rviz_path + "/ogre_media/materials/glsl120", "FileSystem", "rviz_rendering");
