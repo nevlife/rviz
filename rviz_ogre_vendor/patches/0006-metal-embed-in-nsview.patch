@@ -1,6 +1,25 @@
---- a/RenderSystems/Metal/include/OgreMetalRenderWindow.h	2026-12-11 01:10:58
-+++ b/RenderSystems/Metal/include/OgreMetalRenderWindow.h	2026-12-11 01:10:58
-@@ -49,6 +49,7 @@
+diff --git a/RenderSystems/Metal/include/OgreMetalRenderSystem.h b/RenderSystems/Metal/include/OgreMetalRenderSystem.h
+index 525e26e..d8774a4 100644
+--- a/RenderSystems/Metal/include/OgreMetalRenderSystem.h
++++ b/RenderSystems/Metal/include/OgreMetalRenderSystem.h
+@@ -78,6 +78,7 @@ namespace Ogre
+         void createRenderEncoder(void);
+ 
+         std::map<NSUInteger, id<MTLRenderPipelineState>> mPSOCache;
++        std::map<uint32, id<MTLDepthStencilState>> mDepthStencilCache;
+         id<MTLRenderPipelineState> getPipelineState();
+ 
+         HighLevelGpuProgramPtr mDefaultVP;
+diff --git a/RenderSystems/Metal/include/OgreMetalRenderWindow.h b/RenderSystems/Metal/include/OgreMetalRenderWindow.h
+index bee0534..af02162 100644
+--- a/RenderSystems/Metal/include/OgreMetalRenderWindow.h
++++ b/RenderSystems/Metal/include/OgreMetalRenderWindow.h
+@@ -45,10 +45,12 @@ namespace Ogre
+ 
+         CAMetalLayer        *mMetalLayer;
+         id<CAMetalDrawable> mCurrentDrawable;
++        id<MTLTexture>      mLastTexture;
+         id<MTLTexture>      mMsaaTex;
          OgreMetalView       *mMetalView;
  #if OGRE_PLATFORM != OGRE_PLATFORM_APPLE_IOS
          NSWindow            *mWindow;
@@ -8,9 +27,120 @@
          id                  mResizeObserver;
  #endif
  
---- a/RenderSystems/Metal/src/OgreMetalRenderWindow.mm	2026-12-11 01:10:58
-+++ b/RenderSystems/Metal/src/OgreMetalRenderWindow.mm	2026-12-11 01:45:22
-@@ -91,7 +91,8 @@
+@@ -74,7 +76,7 @@ namespace Ogre
+         virtual bool isClosed(void) const;
+ 
+         // RenderTarget overloads.
+-        virtual void copyContentsToMemory(const Box& src, const PixelBox &dst, FrameBuffer buffer) {}
++        virtual void copyContentsToMemory(const Box& src, const PixelBox &dst, FrameBuffer buffer);
+         virtual bool requiresTextureFlipping() const { return false; }
+ 
+         virtual void getCustomAttribute( const String& name, void* pData );
+diff --git a/RenderSystems/Metal/src/OgreMetalProgram.mm b/RenderSystems/Metal/src/OgreMetalProgram.mm
+index 1953fdd..fff849b 100644
+--- a/RenderSystems/Metal/src/OgreMetalProgram.mm
++++ b/RenderSystems/Metal/src/OgreMetalProgram.mm
+@@ -289,8 +289,9 @@ of this software and associated documentation files (the "Software"), to deal
+         }
+         case GPT_FRAGMENT_PROGRAM:
+         {
++            // Look in this program's group too: it may not be in the global pool.
+             GpuProgramPtr shader = GpuProgramManager::getSingleton().
+-                    getByName( mShaderReflectionPairHint );
++                    getByName( mShaderReflectionPairHint, mGroup );
+             if( !shader )
+             {
+                 OGRE_EXCEPT( Exception::ERR_ITEM_NOT_FOUND,
+diff --git a/RenderSystems/Metal/src/OgreMetalRenderSystem.mm b/RenderSystems/Metal/src/OgreMetalRenderSystem.mm
+index f711a52..1c45e95 100644
+--- a/RenderSystems/Metal/src/OgreMetalRenderSystem.mm
++++ b/RenderSystems/Metal/src/OgreMetalRenderSystem.mm
+@@ -871,6 +871,20 @@ of this software and associated documentation files (the "Software"), to deal
+ 
+         [mActiveRenderEncoder setRenderPipelineState:getPipelineState()];
+ 
++        // _setDepthBufferParams only fills the descriptor; the encoder needs the state object.
++        if( mCurrentDepthBuffer )
++        {
++            const uint32 key = static_cast<uint32>( mDepthStencilDesc.depthCompareFunction ) << 1u |
++                               ( mDepthStencilDesc.depthWriteEnabled ? 1u : 0u );
++            auto it = mDepthStencilCache.find( key );
++            if( it == mDepthStencilCache.end() )
++            {
++                it = mDepthStencilCache.emplace( key, [mActiveDevice->mDevice
++                    newDepthStencilStateWithDescriptor:mDepthStencilDesc] ).first;
++            }
++            [mActiveRenderEncoder setDepthStencilState:it->second];
++        }
++
+         const size_t numberOfInstances = op.numberOfInstances;
+         const bool hasInstanceData = mCurrentVertexBuffer->vertexBufferBinding->hasInstanceData();
+ 
+@@ -1010,8 +1024,39 @@ of this software and associated documentation files (the "Software"), to deal
+ 
+         // update const buffer
+         #if 1
+-        [mActiveRenderEncoder setVertexBytes:params->getFloatPointer(0)
+-            length:params->getFloatConstantList().size()*sizeof(float) atIndex:16];
++        // Each stage gets its own constants. Reflected members keep their byte offset in
++        // logicalIndex; the physical float list packs them without Metal's padding.
++        const FloatConstantList& floats = params->getFloatConstantList();
++        if( floats.empty() )
++            return;
++        uint8 data[4096]; // the most that setVertexBytes/setFragmentBytes accept
++        size_t size = 0;
++        if( params->hasNamedParameters() )
++        {
++            memset( data, 0, sizeof(data) );
++            for( const auto& entry : params->getConstantDefinitions().map )
++            {
++                const GpuConstantDefinition& def = entry.second;
++                const size_t bytes = def.elementSize * def.arraySize * sizeof(float);
++                if( !def.isFloat() || def.logicalIndex + bytes > sizeof(data) ||
++                    def.physicalIndex + def.elementSize * def.arraySize > floats.size() )
++                    continue;
++                memcpy( data + def.logicalIndex, &floats[def.physicalIndex], bytes );
++                size = std::max( size, def.logicalIndex + bytes );
++            }
++            size = std::min( (size + 15u) & ~size_t(15u), sizeof(data) );
++        }
++        else
++        {
++            size = std::min( floats.size() * sizeof(float), sizeof(data) );
++            memcpy( data, floats.data(), size );
++        }
++        if( size == 0 )
++            return;
++        if( gptype == GPT_FRAGMENT_PROGRAM )
++            [mActiveRenderEncoder setFragmentBytes:data length:size atIndex:OGRE_METAL_CONST_SLOT_START];
++        else
++            [mActiveRenderEncoder setVertexBytes:data length:size atIndex:OGRE_METAL_CONST_SLOT_START];
+         #else
+         // TODO rather use this:
+         size_t unused;
+diff --git a/RenderSystems/Metal/src/OgreMetalRenderWindow.mm b/RenderSystems/Metal/src/OgreMetalRenderWindow.mm
+index 8f4c7e5..c06c3fe 100644
+--- a/RenderSystems/Metal/src/OgreMetalRenderWindow.mm
++++ b/RenderSystems/Metal/src/OgreMetalRenderWindow.mm
+@@ -30,6 +30,7 @@ of this software and associated documentation files (the "Software"), to deal
+ #include "OgreMetalMappings.h"
+ #include "OgreMetalRenderSystem.h"
+ #include "OgreViewport.h"
++#include "OgreLogManager.h"
+ 
+ namespace Ogre
+ {
+@@ -85,13 +86,18 @@ of this software and associated documentation files (the "Software"), to deal
+ 
+         RenderWindow::swapBuffers();
+ 
++        // Kept for copyContentsToMemory, which reads the last frame.
++        if( mCurrentDrawable )
++            mLastTexture = mCurrentDrawable.texture;
++
+         // Do not retain current drawable's texture beyond the frame.
+         if( mFSAA > 1 )
+             mColourAttachmentDesc.resolveTexture = 0;
          else
              mColourAttachmentDesc.texture = 0;
  
@@ -20,7 +150,42 @@
          {
              // Schedule a present once rendering to the framebuffer is complete
              const CFTimeInterval presentationTime = mMetalView.presentationTime;
-@@ -213,8 +214,19 @@
+@@ -109,6 +115,34 @@ of this software and associated documentation files (the "Software"), to deal
+         mCurrentDrawable = 0;
+     }
+     //-------------------------------------------------------------------------
++    void MetalRenderWindow::copyContentsToMemory(const Box& src, const PixelBox &dst,
++                                                 FrameBuffer buffer)
++    {
++        if( !mLastTexture || src.right > mLastTexture.width || src.bottom > mLastTexture.height )
++        {
++            LogManager::getSingleton().logError( "MetalRenderWindow: no frame to read back" );
++            return;
++        }
++        // The drawable is MTLPixelFormatBGRA8Unorm, bytes in B, G, R, A order.
++        const size_t bytesPerRow = src.getWidth() * 4u;
++        const size_t bytes = bytesPerRow * src.getHeight();
++        id<MTLBuffer> staging = [mOwnerDevice->mDevice newBufferWithLength:bytes
++                                                                    options:MTLResourceStorageModeShared];
++        // Ordered after the command buffers that drew the frame, on the same queue.
++        id<MTLCommandBuffer> commands = [mOwnerDevice->mMainCommandQueue commandBuffer];
++        id<MTLBlitCommandEncoder> blit = [commands blitCommandEncoder];
++        [blit copyFromTexture:mLastTexture sourceSlice:0 sourceLevel:0
++                 sourceOrigin:MTLOriginMake( src.left, src.top, 0 )
++                   sourceSize:MTLSizeMake( src.getWidth(), src.getHeight(), 1 )
++                     toBuffer:staging destinationOffset:0
++       destinationBytesPerRow:bytesPerRow destinationBytesPerImage:bytes];
++        [blit endEncoding];
++        [commands commit];
++        [commands waitUntilCompleted];
++        PixelUtil::bulkPixelConversion(
++            PixelBox( src.getWidth(), src.getHeight(), 1, PF_BYTE_BGRA, staging.contents ), dst );
++    }
++    //-------------------------------------------------------------------------
+     void MetalRenderWindow::windowMovedOrResized(void)
+     {
+         if( mWidth != mMetalLayer.drawableSize.width ||
+@@ -213,8 +247,19 @@ of this software and associated documentation files (the "Software"), to deal
              opt = miscParams->find("externalWindowHandle");
              if( opt != end )
              {
@@ -42,7 +207,7 @@
                  assert( mWindow &&
                         "Unable to get a pointer to the parent NSWindow."
                         "Was the 'externalWindowHandle' parameter set correctly in the call to createRenderWindow()?");
-@@ -234,16 +246,18 @@
+@@ -234,16 +279,18 @@ of this software and associated documentation files (the "Software"), to deal
          frame.size.width = mWidth;
          frame.size.height = mHeight;
  #else
@@ -66,7 +231,25 @@
          }];
  #endif
  
-@@ -285,7 +299,7 @@
+@@ -253,7 +300,8 @@ of this software and associated documentation files (the "Software"), to deal
+ 
+         //This is the default but if we wanted to perform compute
+         //on the final rendering layer we could set this to no
+-        mMetalLayer.framebufferOnly = YES;
++        // Off so that copyContentsToMemory can read the drawable back.
++        mMetalLayer.framebufferOnly = NO;
+ 
+         this->init( nil, nil );
+ 
+@@ -273,6 +321,7 @@ of this software and associated documentation files (the "Software"), to deal
+ 
+         mMetalLayer = 0;
+         mCurrentDrawable = 0;
++        mLastTexture = 0;
+         mMsaaTex = 0;
+         mMetalView = 0;
+     }
+@@ -285,7 +334,7 @@ of this software and associated documentation files (the "Software"), to deal
          frame.size.height   = height;
          mMetalView.frame = frame;
  #else
@@ -75,7 +258,7 @@
  #endif
          detachDepthBuffer();
      }
-@@ -298,7 +312,7 @@
+@@ -298,7 +347,7 @@ of this software and associated documentation files (the "Software"), to deal
          frame.origin.y = top;
          mMetalView.frame = frame;
  #else

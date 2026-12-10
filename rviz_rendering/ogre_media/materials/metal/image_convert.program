@@ -1,0 +1,25 @@
+// Metal versions of the image conversion programs in glsl150core/core_glsl130.program, under the
+// same names, for scripts130/image_convert.material. Metal binds the textures by unit index,
+// so raw and lut need no parameters.
+
+vertex_program rviz/glsl130/image_convert.vert metal
+{
+  source image_convert.metal
+  entry_point image_convert_vp
+  default_params {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+  }
+}
+
+fragment_program rviz/glsl130/image_convert.frag metal
+{
+  source image_convert.metal
+  entry_point image_convert_fp
+  shader_reflection_pair_hint rviz/glsl130/image_convert.vert
+}
+
+// Metal has no doubles. A unified program without delegates is never supported, so the
+// gpu_fp64 technique is skipped and the material falls back to the gpu technique.
+fragment_program rviz/glsl130/image_convert.frag(fp64) unified
+{
+}

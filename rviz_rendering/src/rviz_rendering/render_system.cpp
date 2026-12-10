@@ -174,11 +174,12 @@ RenderSystem::RenderSystem()
   detectGlVersion();
   setupResources();
   Ogre::ResourceGroupManager::getSingleton().initialiseAllResourceGroups();
-  // GL3Plus has no fixed function; Metal has no RTSS writer and uses its own default shaders.
+  // GL3Plus has no fixed function and uses RTSS; Metal has no RTSS writer and uses the
+  // programs in materials/metal.
   const auto * render_system = ogre_root_->getRenderSystem();
-  if (!render_system->getCapabilities()->hasCapability(Ogre::RSC_FIXED_FUNCTION) &&
-    render_system->getName().find("Metal") == std::string::npos)
-  {
+  if (render_system->getName().find("Metal") != std::string::npos) {
+    initializeMetalFixedFunction();
+  } else if (!render_system->getCapabilities()->hasCapability(Ogre::RSC_FIXED_FUNCTION)) {
     initializeShaderGenerator("glsl");
   }
 }
@@ -537,6 +538,8 @@ RenderSystem::makeRenderWindow(
 #if __APPLE__
   params["macAPI"] = "cocoa";
   params["macAPICocoaUseNSView"] = "true";
+  // Ogre's Metal windows default to an sRGB drawable; GL writes colours unconverted.
+  params["gamma"] = "false";
 #endif
   // The parameter 'contentScalingFactor' is declared iOS specific, therefore useless at the moment.
   params["contentScalingFactor"] = std::to_string(pixel_ratio);

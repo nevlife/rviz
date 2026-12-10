@@ -1,0 +1,289 @@
+// Programs that stand in for the fixed-function pipeline on Metal (see fixed_function.metal).
+// rviz_rendering/shader_generator.cpp picks one vertex and one fragment program per pass from
+// the pass and the vertex data; the name lists the features, in this order.
+
+vertex_program rviz/metal/fixed_function.vert metal
+{
+  source fixed_function.metal
+  entry_point fixed_function_vp
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto world_matrix world_matrix
+    param_named_auto inverse_transpose_world_matrix inverse_transpose_world_matrix
+    param_named_auto texture_matrix texture_matrix 0
+    param_named_auto surface_ambient surface_ambient_colour
+    param_named_auto surface_diffuse surface_diffuse_colour
+    param_named_auto surface_emissive surface_emissive_colour
+    param_named_auto ambient_light ambient_light_colour
+    param_named_auto light_diffuse light_diffuse_colour 0
+    param_named_auto light_position light_position 0
+    param_named_auto point_params point_params
+    param_named tracking float4 0 0 0 0
+  }
+}
+
+vertex_program rviz/metal/fixed_function.vert(texture) metal
+{
+  source fixed_function.metal
+  entry_point fixed_function_vp
+  preprocessor_defines RVIZ_TEXTURE
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto world_matrix world_matrix
+    param_named_auto inverse_transpose_world_matrix inverse_transpose_world_matrix
+    param_named_auto texture_matrix texture_matrix 0
+    param_named_auto surface_ambient surface_ambient_colour
+    param_named_auto surface_diffuse surface_diffuse_colour
+    param_named_auto surface_emissive surface_emissive_colour
+    param_named_auto ambient_light ambient_light_colour
+    param_named_auto light_diffuse light_diffuse_colour 0
+    param_named_auto light_position light_position 0
+    param_named_auto point_params point_params
+    param_named tracking float4 0 0 0 0
+  }
+}
+
+vertex_program rviz/metal/fixed_function.vert(colour) metal
+{
+  source fixed_function.metal
+  entry_point fixed_function_vp
+  preprocessor_defines RVIZ_VERTEX_COLOUR
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto world_matrix world_matrix
+    param_named_auto inverse_transpose_world_matrix inverse_transpose_world_matrix
+    param_named_auto texture_matrix texture_matrix 0
+    param_named_auto surface_ambient surface_ambient_colour
+    param_named_auto surface_diffuse surface_diffuse_colour
+    param_named_auto surface_emissive surface_emissive_colour
+    param_named_auto ambient_light ambient_light_colour
+    param_named_auto light_diffuse light_diffuse_colour 0
+    param_named_auto light_position light_position 0
+    param_named_auto point_params point_params
+    param_named tracking float4 0 0 0 0
+  }
+}
+
+vertex_program rviz/metal/fixed_function.vert(colour,texture) metal
+{
+  source fixed_function.metal
+  entry_point fixed_function_vp
+  preprocessor_defines RVIZ_VERTEX_COLOUR;RVIZ_TEXTURE
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto world_matrix world_matrix
+    param_named_auto inverse_transpose_world_matrix inverse_transpose_world_matrix
+    param_named_auto texture_matrix texture_matrix 0
+    param_named_auto surface_ambient surface_ambient_colour
+    param_named_auto surface_diffuse surface_diffuse_colour
+    param_named_auto surface_emissive surface_emissive_colour
+    param_named_auto ambient_light ambient_light_colour
+    param_named_auto light_diffuse light_diffuse_colour 0
+    param_named_auto light_position light_position 0
+    param_named_auto point_params point_params
+    param_named tracking float4 0 0 0 0
+  }
+}
+
+vertex_program rviz/metal/fixed_function.vert(lighting) metal
+{
+  source fixed_function.metal
+  entry_point fixed_function_vp
+  preprocessor_defines RVIZ_LIGHTING
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto world_matrix world_matrix
+    param_named_auto inverse_transpose_world_matrix inverse_transpose_world_matrix
+    param_named_auto texture_matrix texture_matrix 0
+    param_named_auto surface_ambient surface_ambient_colour
+    param_named_auto surface_diffuse surface_diffuse_colour
+    param_named_auto surface_emissive surface_emissive_colour
+    param_named_auto ambient_light ambient_light_colour
+    param_named_auto light_diffuse light_diffuse_colour 0
+    param_named_auto light_position light_position 0
+    param_named_auto point_params point_params
+    param_named tracking float4 0 0 0 0
+  }
+}
+
+vertex_program rviz/metal/fixed_function.vert(texture,lighting) metal
+{
+  source fixed_function.metal
+  entry_point fixed_function_vp
+  preprocessor_defines RVIZ_TEXTURE;RVIZ_LIGHTING
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto world_matrix world_matrix
+    param_named_auto inverse_transpose_world_matrix inverse_transpose_world_matrix
+    param_named_auto texture_matrix texture_matrix 0
+    param_named_auto surface_ambient surface_ambient_colour
+    param_named_auto surface_diffuse surface_diffuse_colour
+    param_named_auto surface_emissive surface_emissive_colour
+    param_named_auto ambient_light ambient_light_colour
+    param_named_auto light_diffuse light_diffuse_colour 0
+    param_named_auto light_position light_position 0
+    param_named_auto point_params point_params
+    param_named tracking float4 0 0 0 0
+  }
+}
+
+vertex_program rviz/metal/fixed_function.vert(colour,lighting) metal
+{
+  source fixed_function.metal
+  entry_point fixed_function_vp
+  preprocessor_defines RVIZ_VERTEX_COLOUR;RVIZ_LIGHTING
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto world_matrix world_matrix
+    param_named_auto inverse_transpose_world_matrix inverse_transpose_world_matrix
+    param_named_auto texture_matrix texture_matrix 0
+    param_named_auto surface_ambient surface_ambient_colour
+    param_named_auto surface_diffuse surface_diffuse_colour
+    param_named_auto surface_emissive surface_emissive_colour
+    param_named_auto ambient_light ambient_light_colour
+    param_named_auto light_diffuse light_diffuse_colour 0
+    param_named_auto light_position light_position 0
+    param_named_auto point_params point_params
+    param_named tracking float4 0 0 0 0
+  }
+}
+
+vertex_program rviz/metal/fixed_function.vert(colour,texture,lighting) metal
+{
+  source fixed_function.metal
+  entry_point fixed_function_vp
+  preprocessor_defines RVIZ_VERTEX_COLOUR;RVIZ_TEXTURE;RVIZ_LIGHTING
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto world_matrix world_matrix
+    param_named_auto inverse_transpose_world_matrix inverse_transpose_world_matrix
+    param_named_auto texture_matrix texture_matrix 0
+    param_named_auto surface_ambient surface_ambient_colour
+    param_named_auto surface_diffuse surface_diffuse_colour
+    param_named_auto surface_emissive surface_emissive_colour
+    param_named_auto ambient_light ambient_light_colour
+    param_named_auto light_diffuse light_diffuse_colour 0
+    param_named_auto light_position light_position 0
+    param_named_auto point_params point_params
+    param_named tracking float4 0 0 0 0
+  }
+}
+
+vertex_program rviz/metal/fixed_function.vert(lighting,normal) metal
+{
+  source fixed_function.metal
+  entry_point fixed_function_vp
+  preprocessor_defines RVIZ_LIGHTING;RVIZ_NORMAL
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto world_matrix world_matrix
+    param_named_auto inverse_transpose_world_matrix inverse_transpose_world_matrix
+    param_named_auto texture_matrix texture_matrix 0
+    param_named_auto surface_ambient surface_ambient_colour
+    param_named_auto surface_diffuse surface_diffuse_colour
+    param_named_auto surface_emissive surface_emissive_colour
+    param_named_auto ambient_light ambient_light_colour
+    param_named_auto light_diffuse light_diffuse_colour 0
+    param_named_auto light_position light_position 0
+    param_named_auto point_params point_params
+    param_named tracking float4 0 0 0 0
+  }
+}
+
+vertex_program rviz/metal/fixed_function.vert(texture,lighting,normal) metal
+{
+  source fixed_function.metal
+  entry_point fixed_function_vp
+  preprocessor_defines RVIZ_TEXTURE;RVIZ_LIGHTING;RVIZ_NORMAL
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto world_matrix world_matrix
+    param_named_auto inverse_transpose_world_matrix inverse_transpose_world_matrix
+    param_named_auto texture_matrix texture_matrix 0
+    param_named_auto surface_ambient surface_ambient_colour
+    param_named_auto surface_diffuse surface_diffuse_colour
+    param_named_auto surface_emissive surface_emissive_colour
+    param_named_auto ambient_light ambient_light_colour
+    param_named_auto light_diffuse light_diffuse_colour 0
+    param_named_auto light_position light_position 0
+    param_named_auto point_params point_params
+    param_named tracking float4 0 0 0 0
+  }
+}
+
+vertex_program rviz/metal/fixed_function.vert(colour,lighting,normal) metal
+{
+  source fixed_function.metal
+  entry_point fixed_function_vp
+  preprocessor_defines RVIZ_VERTEX_COLOUR;RVIZ_LIGHTING;RVIZ_NORMAL
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto world_matrix world_matrix
+    param_named_auto inverse_transpose_world_matrix inverse_transpose_world_matrix
+    param_named_auto texture_matrix texture_matrix 0
+    param_named_auto surface_ambient surface_ambient_colour
+    param_named_auto surface_diffuse surface_diffuse_colour
+    param_named_auto surface_emissive surface_emissive_colour
+    param_named_auto ambient_light ambient_light_colour
+    param_named_auto light_diffuse light_diffuse_colour 0
+    param_named_auto light_position light_position 0
+    param_named_auto point_params point_params
+    param_named tracking float4 0 0 0 0
+  }
+}
+
+vertex_program rviz/metal/fixed_function.vert(colour,texture,lighting,normal) metal
+{
+  source fixed_function.metal
+  entry_point fixed_function_vp
+  preprocessor_defines RVIZ_VERTEX_COLOUR;RVIZ_TEXTURE;RVIZ_LIGHTING;RVIZ_NORMAL
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto world_matrix world_matrix
+    param_named_auto inverse_transpose_world_matrix inverse_transpose_world_matrix
+    param_named_auto texture_matrix texture_matrix 0
+    param_named_auto surface_ambient surface_ambient_colour
+    param_named_auto surface_diffuse surface_diffuse_colour
+    param_named_auto surface_emissive surface_emissive_colour
+    param_named_auto ambient_light ambient_light_colour
+    param_named_auto light_diffuse light_diffuse_colour 0
+    param_named_auto light_position light_position 0
+    param_named_auto point_params point_params
+    param_named tracking float4 0 0 0 0
+  }
+}
+
+fragment_program rviz/metal/fixed_function.frag metal
+{
+  source fixed_function.metal
+  entry_point fixed_function_fp
+  shader_reflection_pair_hint rviz/metal/fixed_function.vert(texture)
+}
+
+fragment_program rviz/metal/fixed_function.frag(texture) metal
+{
+  source fixed_function.metal
+  entry_point fixed_function_fp
+  preprocessor_defines RVIZ_TEXTURE
+  shader_reflection_pair_hint rviz/metal/fixed_function.vert(texture)
+}
+
+fragment_program rviz/metal/fixed_function.frag(texture,luminance) metal
+{
+  source fixed_function.metal
+  entry_point fixed_function_fp
+  preprocessor_defines RVIZ_TEXTURE;RVIZ_LUMINANCE
+  shader_reflection_pair_hint rviz/metal/fixed_function.vert(texture)
+}

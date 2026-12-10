@@ -12,9 +12,12 @@ class Viewport;
 namespace rviz_rendering
 {
 
-/// Render systems without fixed function (GL3Plus, Metal) draw materials that have no shaders
-/// through Ogre's RTShaderSystem. These are no-ops when it is not initialised.
+/// GL3Plus has no fixed function and draws materials that have no shaders through Ogre's
+/// RTShaderSystem. These are no-ops when it is not initialised.
+/// attachShaderGenerator() sets the viewport scheme of whichever of the two is active.
 void initializeShaderGenerator(const char * target_language);
+/// Metal has no RTSS writer: passes without shaders get the programs in materials/metal instead.
+void initializeMetalFixedFunction();
 bool shaderGeneratorActive();
 void attachShaderGenerator(Ogre::Viewport * viewport);
 
