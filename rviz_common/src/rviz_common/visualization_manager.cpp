@@ -32,6 +32,9 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <ctime>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -88,6 +91,47 @@
 
 namespace rviz_common
 {
+
+namespace
+{
+
+int64_t steady_ns()
+{
+  return std::chrono::duration_cast<std::chrono::nanoseconds>(
+    std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+int64_t thread_cpu_ns()
+{
+  timespec ts{};
+  clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts);
+  return static_cast<int64_t>(ts.tv_sec) * 1000000000 + ts.tv_nsec;
+}
+
+/// RVIZ_FRAME_LOG=<file>: one line per rendered frame, "frame <steady ns> <update us>
+/// <render us> <GUI thread cpu us since the previous frame>". For measurements; unset writes
+/// nothing.
+void log_frame(int64_t start_ns, int64_t render_start_ns, int64_t end_ns)
+{
+  static std::FILE * file = [] {
+      const char * path = std::getenv("RVIZ_FRAME_LOG");
+      return path != nullptr ? std::fopen(path, "a") : nullptr;
+    }();
+  if (file == nullptr) {
+    return;
+  }
+  static int64_t last_cpu = thread_cpu_ns();
+  const int64_t cpu = thread_cpu_ns();
+  std::fprintf(
+    file, "frame %lld %lld %lld %lld\n", static_cast<long long>(end_ns),
+    static_cast<long long>((render_start_ns - start_ns) / 1000),
+    static_cast<long long>((end_ns - render_start_ns) / 1000),
+    static_cast<long long>((cpu - last_cpu) / 1000));
+  std::fflush(file);
+  last_cpu = cpu;
+}
+
+}  // namespace
 
 using rviz_common::properties::ColorProperty;
 using rviz_common::properties::IntProperty;
@@ -338,6 +382,7 @@ BitAllocator * VisualizationManager::visibilityBits()
 
 void VisualizationManager::onUpdate()
 {
+  const int64_t update_start_ns = steady_ns();
   const auto wall_now = std::chrono::system_clock::now();
   const auto wall_diff = wall_now - last_update_wall_time_;
   const uint64_t wall_dt = std::chrono::duration_cast<std::chrono::nanoseconds>(wall_diff).count();
@@ -397,7 +442,9 @@ void VisualizationManager::onUpdate()
   if (render_requested_ || wall_diff > std::chrono::milliseconds(10)) {
     render_requested_ = 0;
     std::lock_guard<std::mutex> lock(private_->render_mutex_);
+    const int64_t render_start_ns = steady_ns();
     ogre_root_->renderOneFrame();
+    log_frame(update_start_ns, render_start_ns, steady_ns());
   }
 }
 

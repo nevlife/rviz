@@ -27,6 +27,7 @@
  * POSSIBILITY OF SUCH DAMAGE.
  */
 
+#include <cstdlib>
 #include <string>
 
 #include "rviz_default_plugins/displays/image/get_transport_from_topic.hpp"
@@ -50,7 +51,14 @@ std::string getTransportFromTopic(const std::string & topic)
   if (isRawTransport(topic)) {
     return "raw";
   }
-  return topic.substr(topic.find_last_of('/') + 1);
+  const std::string transport = topic.substr(topic.find_last_of('/') + 1);
+  // RVIZ_COMPRESSED_TRANSPORT names another plugin that reads the compressed topic,
+  // such as the macOS hardware JPEG decoder (vtcompressed).
+  const char * compressed = std::getenv("RVIZ_COMPRESSED_TRANSPORT");
+  if (transport == "compressed" && compressed != nullptr && compressed[0] != '\0') {
+    return compressed;
+  }
+  return transport;
 }
 
 std::string getBaseTopicFromTopic(const std::string & topic)
