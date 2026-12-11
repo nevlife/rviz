@@ -1,0 +1,272 @@
+// Metal programs under the names of the GLSL 1.20 point cloud and pick/depth programs
+// (see point_cloud.metal). Parameters as in glsl120.program and nogp.program.
+
+vertex_program rviz/glsl120/point.vert metal
+{
+  source point_cloud.metal
+  entry_point point_vp
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto size custom 0
+  }
+}
+
+vertex_program rviz/glsl120/point.vert(with_depth) metal
+{
+  source point_cloud.metal
+  entry_point point_vp
+  preprocessor_defines RVIZ_WITH_DEPTH
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto worldview_matrix worldview_matrix
+    param_named_auto size custom 0
+  }
+}
+
+vertex_program rviz/glsl120/nogp/billboard.vert metal
+{
+  source point_cloud.metal
+  entry_point billboard_vp
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto camera_pos camera_position_object_space
+    param_named_auto size custom 0
+    param_named_auto auto_size custom 6
+  }
+}
+
+vertex_program rviz/glsl120/nogp/billboard.vert(with_depth) metal
+{
+  source point_cloud.metal
+  entry_point billboard_vp
+  preprocessor_defines RVIZ_WITH_DEPTH
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto worldview_matrix worldview_matrix
+    param_named_auto camera_pos camera_position_object_space
+    param_named_auto size custom 0
+    param_named_auto auto_size custom 6
+  }
+}
+
+vertex_program rviz/glsl120/nogp/billboard_tile.vert metal
+{
+  source point_cloud.metal
+  entry_point billboard_tile_vp
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto size custom 0
+    param_named_auto normal custom 3
+    param_named_auto up custom 4
+  }
+}
+
+vertex_program rviz/glsl120/nogp/billboard_tile.vert(with_depth) metal
+{
+  source point_cloud.metal
+  entry_point billboard_tile_vp
+  preprocessor_defines RVIZ_WITH_DEPTH
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto worldview_matrix worldview_matrix
+    param_named_auto size custom 0
+    param_named_auto normal custom 3
+    param_named_auto up custom 4
+  }
+}
+
+vertex_program rviz/glsl120/nogp/box.vert metal
+{
+  source point_cloud.metal
+  entry_point box_vp
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto size custom 0
+    param_named_auto auto_size custom 6
+  }
+}
+
+vertex_program rviz/glsl120/nogp/box.vert(with_depth) metal
+{
+  source point_cloud.metal
+  entry_point box_vp
+  preprocessor_defines RVIZ_WITH_DEPTH
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto worldview_matrix worldview_matrix
+    param_named_auto size custom 0
+    param_named_auto auto_size custom 6
+  }
+}
+
+vertex_program rviz/glsl120/depth.vert metal
+{
+  source point_cloud.metal
+  entry_point depth_vp
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto worldview_matrix worldview_matrix
+  }
+}
+
+vertex_program rviz/glsl120/depth_fade_point.vert metal
+{
+  source point_cloud.metal
+  entry_point depth_fade_point_vp
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto worldview_matrix worldview_matrix
+    param_named_auto projection_matrix projection_matrix
+    param_named_auto size custom 0
+    param_named_auto alpha custom 1
+    param_named_auto viewport_height custom 14
+  }
+}
+
+fragment_program rviz/glsl120/flat_color.frag metal
+{
+  source point_cloud.metal
+  entry_point flat_color_fp
+  shader_reflection_pair_hint rviz/glsl120/nogp/billboard.vert(with_depth)
+  default_params
+  {
+    param_named_auto highlight custom 5
+    param_named_auto alpha custom 1
+  }
+}
+
+fragment_program rviz/glsl120/flat_color_no_alpha.frag metal
+{
+  source point_cloud.metal
+  entry_point flat_color_no_alpha_fp
+  shader_reflection_pair_hint rviz/glsl120/nogp/billboard.vert(with_depth)
+  default_params
+  {
+    param_named_auto highlight custom 5
+  }
+}
+
+fragment_program rviz/glsl120/flat_color_circle.frag metal
+{
+  source point_cloud.metal
+  entry_point flat_color_circle_fp
+  shader_reflection_pair_hint rviz/glsl120/nogp/billboard.vert(with_depth)
+  default_params
+  {
+    param_named_auto highlight custom 5
+    param_named_auto alpha custom 1
+  }
+}
+
+fragment_program rviz/glsl120/shaded_circle.frag metal
+{
+  source point_cloud.metal
+  entry_point shaded_circle_fp
+  shader_reflection_pair_hint rviz/glsl120/nogp/billboard.vert(with_depth)
+  default_params
+  {
+    param_named_auto highlight custom 5
+    param_named_auto alpha custom 1
+  }
+}
+
+fragment_program rviz/glsl120/smooth_square.frag metal
+{
+  source point_cloud.metal
+  entry_point smooth_square_fp
+  shader_reflection_pair_hint rviz/glsl120/nogp/billboard.vert(with_depth)
+  default_params
+  {
+    param_named_auto highlight custom 5
+    param_named_auto alpha custom 1
+  }
+}
+
+fragment_program rviz/glsl120/nogp/box.frag metal
+{
+  source point_cloud.metal
+  entry_point box_fp
+  shader_reflection_pair_hint rviz/glsl120/nogp/billboard.vert(with_depth)
+  default_params
+  {
+    param_named_auto highlight custom 5
+    param_named_auto alpha custom 1
+  }
+}
+
+fragment_program rviz/glsl120/pass_color.frag metal
+{
+  source point_cloud.metal
+  entry_point pass_color_fp
+  shader_reflection_pair_hint rviz/glsl120/nogp/billboard.vert(with_depth)
+}
+
+fragment_program rviz/glsl120/pass_color_circle.frag metal
+{
+  source point_cloud.metal
+  entry_point pass_color_circle_fp
+  shader_reflection_pair_hint rviz/glsl120/nogp/billboard.vert(with_depth)
+}
+
+fragment_program rviz/glsl120/pickcolor.frag metal
+{
+  source point_cloud.metal
+  entry_point pickcolor_fp
+  shader_reflection_pair_hint rviz/glsl120/nogp/billboard.vert(with_depth)
+  default_params
+  {
+    param_named_auto pick_color custom 2
+  }
+}
+
+fragment_program rviz/glsl120/pickcolor_circle.frag metal
+{
+  source point_cloud.metal
+  entry_point pickcolor_circle_fp
+  shader_reflection_pair_hint rviz/glsl120/nogp/billboard.vert(with_depth)
+  default_params
+  {
+    param_named_auto pick_color custom 2
+  }
+}
+
+fragment_program rviz/glsl120/depth.frag metal
+{
+  source point_cloud.metal
+  entry_point depth_fp
+  shader_reflection_pair_hint rviz/glsl120/nogp/billboard.vert(with_depth)
+  default_params
+  {
+    param_named_auto alpha custom 1
+    param_named_auto far_clip_distance far_clip_distance
+  }
+}
+
+fragment_program rviz/glsl120/depth_circle.frag metal
+{
+  source point_cloud.metal
+  entry_point depth_circle_fp
+  shader_reflection_pair_hint rviz/glsl120/nogp/billboard.vert(with_depth)
+  default_params
+  {
+    param_named_auto alpha custom 1
+    param_named_auto far_clip_distance far_clip_distance
+  }
+}
+
+fragment_program rviz/glsl120/black.frag metal
+{
+  source point_cloud.metal
+  entry_point black_fp
+  shader_reflection_pair_hint rviz/glsl120/nogp/billboard.vert(with_depth)
+}
