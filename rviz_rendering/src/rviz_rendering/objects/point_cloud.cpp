@@ -298,10 +298,28 @@ static void removeTechniquesWithGeometryPrograms(const Ogre::MaterialPtr & mater
   }
 }
 
+// Below GLSL 1.50 only the gp techniques that run without a geometry shader stay: the Points
+// materials name their point list technique "gp". Their passes need a vertex program, which a
+// render system without the GLSL 1.50 programs (Metal) does not get for the other gp techniques.
+static void removeGeometryShaderOnlyTechniques(const Ogre::MaterialPtr & material)
+{
+  for (auto i = material->getTechniques().size(); i-- > 0; ) {
+    const Ogre::Technique * technique = material->getTechniques()[i];
+    const bool point_list = std::all_of(
+      technique->getPasses().begin(), technique->getPasses().end(),
+      [](const Ogre::Pass * pass) {
+        return pass->hasVertexProgram() && !pass->hasGeometryProgram();
+      });
+    if (isGeometryShaderTechnique(technique) && !point_list) {
+      material->removeTechnique(static_cast<uint16_t>(i));
+    }
+  }
+}
+
 void loadPointCloudMaterial(const Ogre::MaterialPtr & material, int glsl_version)
 {
   if (glsl_version < 150) {
-    removeGeometryShaderTechniques(material);
+    removeGeometryShaderOnlyTechniques(material);
   } else if (!geometryShaders()) {
     removeTechniquesWithGeometryPrograms(material);
   }
