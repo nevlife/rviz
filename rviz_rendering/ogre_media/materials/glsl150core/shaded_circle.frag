@@ -24,4 +24,8 @@ void main()
   col = col + col * highlight.xyz;
 
   frag_color = vec4(col, alpha * ceil(a) * color.a);
+  // The core profile has no alpha test; this is "alpha_rejection greater_equal 1".
+  if (frag_color.a < 1.0 / 255.0) {
+    discard;
+  }
 }
