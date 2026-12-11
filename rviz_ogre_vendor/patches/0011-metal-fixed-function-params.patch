@@ -1,0 +1,62 @@
+diff -ru a/RenderSystems/Metal/include/OgreMetalRenderSystem.h b/RenderSystems/Metal/include/OgreMetalRenderSystem.h
+--- a/RenderSystems/Metal/include/OgreMetalRenderSystem.h
++++ b/RenderSystems/Metal/include/OgreMetalRenderSystem.h
+@@ -83,6 +83,9 @@
+         std::map<std::vector<uint64>, id<MTLRenderPipelineState>> mPSOCache;
+         /// (0, 0, 0, 1) as floats and as integers, for vertex attributes the vertex data lacks.
+         id<MTLBuffer> mDefaultAttributeBuffer;
++        /// The default vertex program stands in for a pass without one; only then do the
++        /// fixed-function parameters belong in the vertex constants.
++        bool mDefaultVertexProgramBound;
+         std::map<uint32, id<MTLDepthStencilState>> mDepthStencilCache;
+         id<MTLRenderPipelineState> getPipelineState();
+ 
+diff -ru a/RenderSystems/Metal/src/OgreMetalRenderSystem.mm b/RenderSystems/Metal/src/OgreMetalRenderSystem.mm
+--- a/RenderSystems/Metal/src/OgreMetalRenderSystem.mm
++++ b/RenderSystems/Metal/src/OgreMetalRenderSystem.mm
+@@ -71,6 +71,7 @@
+         mMainGpuSyncSemaphore( 0 ),
+         mMainSemaphoreAlreadyWaited( false ),
+         mInAllTargetsUpdate( false ),
++        mDefaultVertexProgramBound( false ),
+         mFramePending( false ),
+         mBeginFrameOnceStarted( false )
+     {
+@@ -374,15 +375,21 @@
+             }
+         }
+ 
++        // The scene manager asks for these when the pass has no vertex program; a fragment
++        // program of the pass stays bound.
+         bindGpuProgram(mDefaultVP.get());
+-        bindGpuProgram(mDefaultFP.get());
++        if( !isGpuProgramBound(GPT_FRAGMENT_PROGRAM) )
++            bindGpuProgram(mDefaultFP.get());
+ 
+         return mDefaultVP->getDefaultParameters();
+     }
+ 
+     void MetalRenderSystem::applyFixedFunctionParams(const GpuProgramParametersPtr& params, uint16 mask)
+     {
+-        bindGpuProgramParameters(GPT_VERTEX_PROGRAM, params, mask);
++        // The scene manager keeps calling this for later passes with their own vertex programs;
++        // binding then would overwrite their constants.
++        if( mDefaultVertexProgramBound )
++            bindGpuProgramParameters(GPT_VERTEX_PROGRAM, params, mask);
+     }
+ 
+     //-------------------------------------------------------------------------
+@@ -1093,9 +1100,13 @@
+     //-------------------------------------------------------------------------
+     void MetalRenderSystem::bindGpuProgram(GpuProgram* prg)
+     {
++        RenderSystem::bindGpuProgram(prg);
+         auto shader = static_cast<MetalProgram*>( prg->_getBindingDelegate() );
+         if(prg->getType() == GPT_VERTEX_PROGRAM)
++        {
+             [psd setVertexFunction:shader->getMetalFunction()];
++            mDefaultVertexProgramBound = prg == mDefaultVP.get();
++        }
+         else
+             [psd setFragmentFunction:shader->getMetalFunction()];
+     }
