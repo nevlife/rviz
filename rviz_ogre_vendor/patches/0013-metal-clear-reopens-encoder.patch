@@ -1,0 +1,21 @@
+diff -ru a/RenderSystems/Metal/src/OgreMetalRenderSystem.mm b/RenderSystems/Metal/src/OgreMetalRenderSystem.mm
+--- a/RenderSystems/Metal/src/OgreMetalRenderSystem.mm
++++ b/RenderSystems/Metal/src/OgreMetalRenderSystem.mm
+@@ -1224,6 +1224,17 @@
+                 mCurrentDepthBuffer->mStencilAttachmentDesc.clearStencil = stencil;
+             }
+         }
++
++        // _setViewport already opened the encoder, and load actions only apply to a new one:
++        // without this the clear waits for the next encoder, and a target's first pass starts
++        // from undefined contents. Ending the encoder resets the viewport, which reopens it.
++        if( mActiveRenderEncoder && buffers )
++        {
++            Viewport *viewport = mActiveViewport;
++            mActiveDevice->endRenderEncoder();
++            if( viewport )
++                _setViewport( viewport );
++        }
+     }
+     //-------------------------------------------------------------------------
+     void MetalRenderSystem::discardFrameBuffer( unsigned int buffers )
