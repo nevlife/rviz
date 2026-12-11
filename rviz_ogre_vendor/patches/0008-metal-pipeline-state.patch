@@ -1,0 +1,79 @@
+diff -ru a/RenderSystems/Metal/include/OgreMetalRenderSystem.h b/RenderSystems/Metal/include/OgreMetalRenderSystem.h
+--- a/RenderSystems/Metal/include/OgreMetalRenderSystem.h
++++ b/RenderSystems/Metal/include/OgreMetalRenderSystem.h
+@@ -77,7 +77,7 @@
+         void setActiveDevice( MetalDevice *device );
+         void createRenderEncoder(void);
+ 
+-        std::map<NSUInteger, id<MTLRenderPipelineState>> mPSOCache;
++        std::map<std::vector<uint64>, id<MTLRenderPipelineState>> mPSOCache;
+         std::map<uint32, id<MTLDepthStencilState>> mDepthStencilCache;
+         id<MTLRenderPipelineState> getPipelineState();
+ 
+diff -ru a/RenderSystems/Metal/src/OgreMetalRenderSystem.mm b/RenderSystems/Metal/src/OgreMetalRenderSystem.mm
+--- a/RenderSystems/Metal/src/OgreMetalRenderSystem.mm
++++ b/RenderSystems/Metal/src/OgreMetalRenderSystem.mm
+@@ -804,8 +804,42 @@
+     //-------------------------------------------------------------------------
+     id<MTLRenderPipelineState> MetalRenderSystem::getPipelineState()
+     {
+-        NSUInteger psdHash = [psd hash];
+-        auto it = mPSOCache.find(psdHash);
++        // [psd hash] leaves out fields such as blending and the vertex layout, so different
++        // descriptors could share a cached state; the key lists every field that is set.
++        std::vector<uint64> key;
++        key.reserve( 48 );
++        key.push_back( reinterpret_cast<uint64>( (__bridge void*)psd.vertexFunction ) );
++        key.push_back( reinterpret_cast<uint64>( (__bridge void*)psd.fragmentFunction ) );
++        key.push_back( psd.depthAttachmentPixelFormat );
++        key.push_back( psd.stencilAttachmentPixelFormat );
++        key.push_back( psd.sampleCount );
++        key.push_back( psd.alphaToCoverageEnabled );
++        MTLRenderPipelineColorAttachmentDescriptor *colour = psd.colorAttachments[0];
++        key.push_back( colour.pixelFormat );
++        key.push_back( colour.blendingEnabled );
++        key.push_back( colour.rgbBlendOperation );
++        key.push_back( colour.alphaBlendOperation );
++        key.push_back( colour.sourceRGBBlendFactor );
++        key.push_back( colour.destinationRGBBlendFactor );
++        key.push_back( colour.sourceAlphaBlendFactor );
++        key.push_back( colour.destinationAlphaBlendFactor );
++        key.push_back( colour.writeMask );
++        MTLVertexDescriptor *vertex = psd.vertexDescriptor;
++        for( NSUInteger i = 0; i < 31u; ++i )
++        {
++            MTLVertexAttributeDescriptor *attribute = vertex.attributes[i];
++            if( attribute.format == MTLVertexFormatInvalid )
++                continue;
++            key.insert( key.end(), { i, attribute.format, attribute.offset, attribute.bufferIndex } );
++        }
++        for( NSUInteger i = 0; i < 31u; ++i )
++        {
++            MTLVertexBufferLayoutDescriptor *layout = vertex.layouts[i];
++            if( layout.stride == 0 )
++                continue;
++            key.insert( key.end(), { 100u + i, layout.stride, layout.stepFunction, layout.stepRate } );
++        }
++        auto it = mPSOCache.find( key );
+         if(it != mPSOCache.end())
+             return it->second;
+ 
+@@ -823,7 +857,7 @@
+                          "Failed to created pipeline state for rendering: " + errorDesc);
+         }
+ 
+-        mPSOCache.emplace(psdHash, pso);
++        mPSOCache.emplace( std::move( key ), pso );
+ 
+         return pso;
+     }
+@@ -842,6 +876,9 @@
+ 
+         psd.colorAttachments[0].pixelFormat =  MetalMappings::getPixelFormat(
+                         mActiveRenderTarget->suggestPixelFormat(), mActiveRenderTarget->isHardwareGammaEnabled() );
++        // The target's colour and depth textures are multisampled with its FSAA; a pipeline
++        // left at one sample writes only part of each pixel.
++        psd.sampleCount = std::max( 1u, mActiveRenderTarget->getFSAA() );
+         // TODO check mActiveRenderTarget->getDepthBuffer().. but this is the only supported one for now
+         psd.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float;
+ 
