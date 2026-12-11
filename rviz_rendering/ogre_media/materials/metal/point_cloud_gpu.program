@@ -1,0 +1,310 @@
+// Metal programs under the names of the GLSL point cloud GPU programs (see point_cloud_gpu.metal).
+// Parameters as in glsl130.program, plus the record layout that the Metal shader reads itself.
+
+vertex_program rviz/glsl130/point_cloud_gpu_point.vert metal
+{
+  source point_cloud_gpu.metal
+  entry_point point_cloud_gpu_vp
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto size custom 0
+    param_named_auto size_field custom 12
+    param_named_auto size_range custom 13
+    param_named_auto color_mode custom 7
+    param_named_auto color_range custom 8
+    param_named_auto color_a custom 9
+    param_named_auto color_b custom 10
+    param_named_auto color_axis custom 11
+    param_named_auto cloud_layout custom 15
+    param_named_auto cloud_fields custom 16
+  }
+}
+
+vertex_program rviz/glsl130/point_cloud_gpu_point.vert(exact) metal
+{
+  source point_cloud_gpu.metal
+  entry_point point_cloud_gpu_vp
+  preprocessor_defines EXACT
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto size custom 0
+    param_named_auto size_field custom 12
+    param_named_auto size_range custom 13
+    param_named_auto color_mode custom 7
+    param_named_auto color_range custom 8
+    param_named_auto color_a custom 9
+    param_named_auto color_b custom 10
+    param_named_auto color_axis custom 11
+    param_named_auto cloud_layout custom 15
+    param_named_auto cloud_fields custom 16
+  }
+}
+
+vertex_program rviz/glsl130/point_cloud_gpu_point.vert(with_depth) metal
+{
+  source point_cloud_gpu.metal
+  entry_point point_cloud_gpu_vp
+  preprocessor_defines WITH_DEPTH
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto worldview_matrix worldview_matrix
+    param_named_auto size custom 0
+    param_named_auto size_field custom 12
+    param_named_auto size_range custom 13
+    param_named_auto color_mode custom 7
+    param_named_auto color_range custom 8
+    param_named_auto color_a custom 9
+    param_named_auto color_b custom 10
+    param_named_auto color_axis custom 11
+    param_named_auto cloud_layout custom 15
+    param_named_auto cloud_fields custom 16
+  }
+}
+
+vertex_program rviz/glsl130/point_cloud_gpu_point.vert(pick) metal
+{
+  source point_cloud_gpu.metal
+  entry_point point_cloud_gpu_vp
+  preprocessor_defines NO_COLOR
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto size custom 0
+    param_named_auto size_field custom 12
+    param_named_auto size_range custom 13
+    param_named_auto cloud_layout custom 15
+    param_named_auto cloud_fields custom 16
+  }
+}
+
+vertex_program rviz/glsl130/point_cloud_gpu_point.vert(pick_index) metal
+{
+  source point_cloud_gpu.metal
+  entry_point point_cloud_gpu_vp
+  preprocessor_defines PICK_INDEX
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto size custom 0
+    param_named_auto size_field custom 12
+    param_named_auto size_range custom 13
+    param_named_auto cloud_layout custom 15
+    param_named_auto cloud_fields custom 16
+  }
+}
+
+vertex_program rviz/glsl130/point_cloud_gpu_billboard.vert metal
+{
+  source point_cloud_gpu.metal
+  entry_point point_cloud_gpu_vp
+  preprocessor_defines BILLBOARD
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto camera_pos camera_position_object_space
+    param_named_auto auto_size custom 6
+    param_named_auto size custom 0
+    param_named_auto size_field custom 12
+    param_named_auto size_range custom 13
+    param_named_auto color_mode custom 7
+    param_named_auto color_range custom 8
+    param_named_auto color_a custom 9
+    param_named_auto color_b custom 10
+    param_named_auto color_axis custom 11
+    param_named_auto cloud_layout custom 15
+    param_named_auto cloud_fields custom 16
+  }
+}
+
+vertex_program rviz/glsl130/point_cloud_gpu_billboard.vert(exact) metal
+{
+  source point_cloud_gpu.metal
+  entry_point point_cloud_gpu_vp
+  preprocessor_defines BILLBOARD;EXACT
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto camera_pos camera_position_object_space
+    param_named_auto auto_size custom 6
+    param_named_auto size custom 0
+    param_named_auto size_field custom 12
+    param_named_auto size_range custom 13
+    param_named_auto color_mode custom 7
+    param_named_auto color_range custom 8
+    param_named_auto color_a custom 9
+    param_named_auto color_b custom 10
+    param_named_auto color_axis custom 11
+    param_named_auto cloud_layout custom 15
+    param_named_auto cloud_fields custom 16
+  }
+}
+
+vertex_program rviz/glsl130/point_cloud_gpu_billboard.vert(with_depth) metal
+{
+  source point_cloud_gpu.metal
+  entry_point point_cloud_gpu_vp
+  preprocessor_defines BILLBOARD;WITH_DEPTH
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto worldview_matrix worldview_matrix
+    param_named_auto camera_pos camera_position_object_space
+    param_named_auto auto_size custom 6
+    param_named_auto size custom 0
+    param_named_auto size_field custom 12
+    param_named_auto size_range custom 13
+    param_named_auto color_mode custom 7
+    param_named_auto color_range custom 8
+    param_named_auto color_a custom 9
+    param_named_auto color_b custom 10
+    param_named_auto color_axis custom 11
+    param_named_auto cloud_layout custom 15
+    param_named_auto cloud_fields custom 16
+  }
+}
+
+vertex_program rviz/glsl130/point_cloud_gpu_billboard.vert(pick) metal
+{
+  source point_cloud_gpu.metal
+  entry_point point_cloud_gpu_vp
+  preprocessor_defines BILLBOARD;NO_COLOR
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto camera_pos camera_position_object_space
+    param_named_auto auto_size custom 6
+    param_named_auto size custom 0
+    param_named_auto size_field custom 12
+    param_named_auto size_range custom 13
+    param_named_auto cloud_layout custom 15
+    param_named_auto cloud_fields custom 16
+  }
+}
+
+vertex_program rviz/glsl130/point_cloud_gpu_billboard.vert(pick_index) metal
+{
+  source point_cloud_gpu.metal
+  entry_point point_cloud_gpu_vp
+  preprocessor_defines BILLBOARD;PICK_INDEX
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto camera_pos camera_position_object_space
+    param_named_auto auto_size custom 6
+    param_named_auto size custom 0
+    param_named_auto size_field custom 12
+    param_named_auto size_range custom 13
+    param_named_auto cloud_layout custom 15
+    param_named_auto cloud_fields custom 16
+  }
+}
+
+vertex_program rviz/glsl130/point_cloud_gpu_depth_fade.vert metal
+{
+  source point_cloud_gpu.metal
+  entry_point point_cloud_gpu_vp
+  preprocessor_defines DEPTH_FADE
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto worldview_matrix worldview_matrix
+    param_named_auto projection_matrix projection_matrix
+    param_named_auto size custom 0
+    param_named_auto size_field custom 12
+    param_named_auto size_range custom 13
+    param_named_auto viewport_height custom 14
+    param_named_auto alpha custom 1
+    param_named_auto color_mode custom 7
+    param_named_auto color_range custom 8
+    param_named_auto color_a custom 9
+    param_named_auto color_b custom 10
+    param_named_auto color_axis custom 11
+    param_named_auto cloud_layout custom 15
+    param_named_auto cloud_fields custom 16
+  }
+}
+
+vertex_program rviz/glsl130/point_cloud_gpu_depth_fade.vert(exact) metal
+{
+  source point_cloud_gpu.metal
+  entry_point point_cloud_gpu_vp
+  preprocessor_defines DEPTH_FADE;EXACT
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto worldview_matrix worldview_matrix
+    param_named_auto projection_matrix projection_matrix
+    param_named_auto size custom 0
+    param_named_auto size_field custom 12
+    param_named_auto size_range custom 13
+    param_named_auto viewport_height custom 14
+    param_named_auto alpha custom 1
+    param_named_auto color_mode custom 7
+    param_named_auto color_range custom 8
+    param_named_auto color_a custom 9
+    param_named_auto color_b custom 10
+    param_named_auto color_axis custom 11
+    param_named_auto cloud_layout custom 15
+    param_named_auto cloud_fields custom 16
+  }
+}
+
+vertex_program rviz/glsl130/point_cloud_gpu_depth_fade.vert(with_depth) metal
+{
+  source point_cloud_gpu.metal
+  entry_point point_cloud_gpu_vp
+  preprocessor_defines DEPTH_FADE;WITH_DEPTH
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto worldview_matrix worldview_matrix
+    param_named_auto projection_matrix projection_matrix
+    param_named_auto size custom 0
+    param_named_auto size_field custom 12
+    param_named_auto size_range custom 13
+    param_named_auto viewport_height custom 14
+    param_named_auto cloud_layout custom 15
+    param_named_auto cloud_fields custom 16
+  }
+}
+
+vertex_program rviz/glsl130/point_cloud_gpu_depth_fade.vert(pick) metal
+{
+  source point_cloud_gpu.metal
+  entry_point point_cloud_gpu_vp
+  preprocessor_defines DEPTH_FADE;NO_COLOR
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto worldview_matrix worldview_matrix
+    param_named_auto projection_matrix projection_matrix
+    param_named_auto size custom 0
+    param_named_auto size_field custom 12
+    param_named_auto size_range custom 13
+    param_named_auto viewport_height custom 14
+    param_named_auto cloud_layout custom 15
+    param_named_auto cloud_fields custom 16
+  }
+}
+
+vertex_program rviz/glsl130/point_cloud_gpu_depth_fade.vert(pick_index) metal
+{
+  source point_cloud_gpu.metal
+  entry_point point_cloud_gpu_vp
+  preprocessor_defines DEPTH_FADE;PICK_INDEX
+  default_params
+  {
+    param_named_auto worldviewproj_matrix worldviewproj_matrix
+    param_named_auto worldview_matrix worldview_matrix
+    param_named_auto projection_matrix projection_matrix
+    param_named_auto size custom 0
+    param_named_auto size_field custom 12
+    param_named_auto size_range custom 13
+    param_named_auto viewport_height custom 14
+    param_named_auto cloud_layout custom 15
+    param_named_auto cloud_fields custom 16
+  }
+}

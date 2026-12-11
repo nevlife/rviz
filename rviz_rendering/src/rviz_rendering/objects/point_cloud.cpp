@@ -1168,6 +1168,14 @@ void PointCloud::rebuildGpuRenderable()
   }
   binding->setBinding(source, gpu_buffer_);
   gpu_renderable_->setBoundingBox(bounding_box_);
+  gpu_renderable_->setCustomParameter(
+    RVIZ_RENDERING_CLOUD_LAYOUT_PARAMETER, Ogre::Vector4(
+      static_cast<float>(gpu_buffer_->getVertexSize()), static_cast<float>(gpu_layout_.x_offset),
+      static_cast<float>(gpu_layout_.y_offset), static_cast<float>(gpu_layout_.z_offset)));
+  gpu_renderable_->setCustomParameter(
+    RVIZ_RENDERING_CLOUD_FIELDS_PARAMETER, Ogre::Vector4(
+      static_cast<float>(gpu_color_.field_offset), static_cast<float>(gpu_size_.field_offset),
+      0.0f, 0.0f));
 
   if (std::find(renderables_.begin(), renderables_.end(), gpu_renderable_) == renderables_.end()) {
     initializeRenderable(gpu_renderable_);

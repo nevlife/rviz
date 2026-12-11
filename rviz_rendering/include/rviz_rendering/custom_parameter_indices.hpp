@@ -54,5 +54,9 @@
 #define RVIZ_RENDERING_SIZE_FIELD_PARAMETER 12
 #define RVIZ_RENDERING_SIZE_RANGE_PARAMETER 13
 #define RVIZ_RENDERING_VIEWPORT_HEIGHT_PARAMETER 14
+// Record pitch and x, y, z offsets, then the color and size field offsets, for shaders that read
+// the PointCloud2 bytes themselves (Metal).
+#define RVIZ_RENDERING_CLOUD_LAYOUT_PARAMETER 15
+#define RVIZ_RENDERING_CLOUD_FIELDS_PARAMETER 16
 
 #endif  // RVIZ_RENDERING__CUSTOM_PARAMETER_INDICES_HPP_
