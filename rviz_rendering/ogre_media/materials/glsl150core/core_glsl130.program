@@ -271,10 +271,11 @@ fragment_program rviz/glsl130/image_convert.frag glsl
   }
 }
 
+// Apple's OpenGL 4.1 compiles the double path but the result is wrong (texture coordinates
+// come out as colours), so the fp64 technique runs the float program here.
 fragment_program rviz/glsl130/image_convert.frag(fp64) glsl
 {
   source image_convert.frag
-  preprocessor_defines FP64=1
   default_params {
     param_named raw int 0
     param_named lut int 1

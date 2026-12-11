@@ -978,7 +978,10 @@ bool PointCloud::supportsGpuPoints(RenderMode mode)
   material->load();
   for (const char * technique_name : {"gpu_exact", "gpu"}) {
     Ogre::Technique * technique = material->getTechnique(technique_name);
-    if (technique && technique->isSupported()) {
+    // A render system without these programs (Metal) still reports the technique supported.
+    if (technique && technique->isSupported() && technique->getNumPasses() > 0 &&
+      technique->getPass(0)->hasVertexProgram())
+    {
       return true;
     }
   }
