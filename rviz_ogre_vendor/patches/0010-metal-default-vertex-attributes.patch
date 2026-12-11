@@ -1,0 +1,59 @@
+diff -ru a/RenderSystems/Metal/include/OgreMetalRenderSystem.h b/RenderSystems/Metal/include/OgreMetalRenderSystem.h
+--- a/RenderSystems/Metal/include/OgreMetalRenderSystem.h
++++ b/RenderSystems/Metal/include/OgreMetalRenderSystem.h
+@@ -81,6 +81,8 @@
+         void createRenderEncoder(void);
+ 
+         std::map<std::vector<uint64>, id<MTLRenderPipelineState>> mPSOCache;
++        /// (0, 0, 0, 1) as floats and as integers, for vertex attributes the vertex data lacks.
++        id<MTLBuffer> mDefaultAttributeBuffer;
+         std::map<uint32, id<MTLDepthStencilState>> mDepthStencilCache;
+         id<MTLRenderPipelineState> getPipelineState();
+ 
+diff -ru a/RenderSystems/Metal/src/OgreMetalRenderSystem.mm b/RenderSystems/Metal/src/OgreMetalRenderSystem.mm
+--- a/RenderSystems/Metal/src/OgreMetalRenderSystem.mm
++++ b/RenderSystems/Metal/src/OgreMetalRenderSystem.mm
+@@ -948,6 +948,43 @@
+             [mActiveRenderEncoder setVertexBuffer:mtlbuf->getBufferName(unused) offset:0 atIndex:bufferIdx];
+         }
+ 
++        // GL reads (0, 0, 0, 1) for an attribute the vertex data does not have; Metal refuses
++        // such a pipeline. Missing attributes read that constant from a buffer of their own.
++        const NSUInteger defaultBufferIdx = OGRE_METAL_CONST_SLOT_START - 1u;
++        bool usesDefaults = false;
++        for( MTLVertexAttribute *attribute in psd.vertexFunction.vertexAttributes )
++        {
++            MTLVertexAttributeDescriptor *desc = vertexDescriptor.attributes[attribute.attributeIndex];
++            if( !attribute.active || desc.format != MTLVertexFormatInvalid )
++                continue;
++            const MTLDataType type = attribute.attributeType;
++            const bool isInt = ( type >= MTLDataTypeInt && type <= MTLDataTypeUInt4 ) ||
++                               ( type >= MTLDataTypeShort && type <= MTLDataTypeUChar4 );
++            desc.format = isInt ? MTLVertexFormatInt4 : MTLVertexFormatFloat4;
++            desc.offset = isInt ? 16u : 0u;
++            desc.bufferIndex = defaultBufferIdx;
++            usesDefaults = true;
++        }
++        if( usesDefaults )
++        {
++            if( !mDefaultAttributeBuffer )
++            {
++                const float floats[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
++                const int32 ints[4] = { 0, 0, 0, 1 };
++                uint8 bytes[32];
++                memcpy( bytes, floats, sizeof( floats ) );
++                memcpy( bytes + 16, ints, sizeof( ints ) );
++                mDefaultAttributeBuffer = [mActiveDevice->mDevice newBufferWithBytes:bytes
++                                                                              length:sizeof( bytes )
++                                                                             options:MTLResourceStorageModeShared];
++            }
++            vertexDescriptor.layouts[defaultBufferIdx].stride = 32u;
++            vertexDescriptor.layouts[defaultBufferIdx].stepFunction = MTLVertexStepFunctionConstant;
++            vertexDescriptor.layouts[defaultBufferIdx].stepRate = 0u;
++            [mActiveRenderEncoder setVertexBuffer:mDefaultAttributeBuffer offset:0
++                                          atIndex:defaultBufferIdx];
++        }
++
+         [mActiveRenderEncoder setRenderPipelineState:getPipelineState()];
+ 
+         // _setDepthBufferParams only fills the descriptor; the encoder needs the state object.
