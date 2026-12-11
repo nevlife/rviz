@@ -1,0 +1,113 @@
+diff -ru a/RenderSystems/Metal/include/OgreMetalRenderSystem.h b/RenderSystems/Metal/include/OgreMetalRenderSystem.h
+--- a/RenderSystems/Metal/include/OgreMetalRenderSystem.h
++++ b/RenderSystems/Metal/include/OgreMetalRenderSystem.h
+@@ -73,6 +73,9 @@
+         dispatch_semaphore_t    mMainGpuSyncSemaphore;
+         bool                    mMainSemaphoreAlreadyWaited;
+         bool                    mBeginFrameOnceStarted;
++        /// Inside _updateAllRenderTargets: the frame semaphore is taken once for all viewports.
++        bool                    mInAllTargetsUpdate;
++        bool                    mFramePending;
+ 
+         void setActiveDevice( MetalDevice *device );
+         void createRenderEncoder(void);
+@@ -131,6 +134,12 @@
+ 
+         virtual void _beginFrame(void);
+         virtual void _endFrame(void);
++        virtual void _updateAllRenderTargets(bool swapBuffers = true);
++        virtual void _swapAllRenderTargetBuffers();
++    private:
++        void signalFrameCompletion(void);
++        void finishFrame(void);
++    public:
+ 
+         void setScissorTest(bool enabled, const Rect& rect);
+ 
+diff -ru a/RenderSystems/Metal/src/OgreMetalRenderSystem.mm b/RenderSystems/Metal/src/OgreMetalRenderSystem.mm
+--- a/RenderSystems/Metal/src/OgreMetalRenderSystem.mm
++++ b/RenderSystems/Metal/src/OgreMetalRenderSystem.mm
+@@ -70,6 +70,8 @@
+         mDevice( this ),
+         mMainGpuSyncSemaphore( 0 ),
+         mMainSemaphoreAlreadyWaited( false ),
++        mInAllTargetsUpdate( false ),
++        mFramePending( false ),
+         mBeginFrameOnceStarted( false )
+     {
+         for( size_t i=0; i<OGRE_MAX_MULTIPLE_RENDER_TARGETS; ++i )
+@@ -510,7 +512,10 @@
+         //commit them to the GPU. This semaphore will get signaled once the GPU completes a
+         //frame's work via addCompletedHandler callback below, signifying the CPU can go ahead
+         //and prepare another frame.
+-        _waitForTailFrameToFinish();
++        //_beginFrame runs once per viewport; inside _updateAllRenderTargets the whole frame
++        //took the semaphore already.
++        if( !mInAllTargetsUpdate )
++            _waitForTailFrameToFinish();
+ 
+         mBeginFrameOnceStarted = true;
+     }
+@@ -519,6 +524,20 @@
+     {
+         //TODO: We shouldn't tidy up JUST the active device. But all of them.
+ 
++        if( !mInAllTargetsUpdate )
++            signalFrameCompletion();
++
++        mActiveDevice->commitAndNextCommandBuffer();
++
++        mActiveRenderTarget = 0;
++        mActiveDevice->mFrameAborted = false;
++        if( !mInAllTargetsUpdate )
++            mMainSemaphoreAlreadyWaited = false;
++        mBeginFrameOnceStarted = false;
++    }
++    //-------------------------------------------------------------------------
++    void MetalRenderSystem::signalFrameCompletion(void)
++    {
+         __block dispatch_semaphore_t blockSemaphore = mMainGpuSyncSemaphore;
+         [mActiveDevice->mCurrentCommandBuffer addCompletedHandler:^(id<MTLCommandBuffer> buffer)
+         {
+@@ -527,13 +546,36 @@
+             // to proceed and construct the next frame.
+             dispatch_semaphore_signal( blockSemaphore );
+         }];
+-
++    }
++    //-------------------------------------------------------------------------
++    void MetalRenderSystem::_updateAllRenderTargets(bool swapBuffers)
++    {
++        // One semaphore wait for all the viewports of a frame, so that the three frames in
++        // flight are whole frames and not single viewports.
++        _waitForTailFrameToFinish();
++        mInAllTargetsUpdate = true;
++        RenderSystem::_updateAllRenderTargets(swapBuffers);
++        mInAllTargetsUpdate = false;
++        mFramePending = true;
++        if( swapBuffers )
++            finishFrame();
++    }
++    //-------------------------------------------------------------------------
++    void MetalRenderSystem::_swapAllRenderTargetBuffers()
++    {
++        RenderSystem::_swapAllRenderTargetBuffers();
++        finishFrame();
++    }
++    //-------------------------------------------------------------------------
++    void MetalRenderSystem::finishFrame(void)
++    {
++        if( !mFramePending )
++            return;
++        // Commits the presents of the frame too, and signals after the GPU finished it all.
++        signalFrameCompletion();
+         mActiveDevice->commitAndNextCommandBuffer();
+-
+-        mActiveRenderTarget = 0;
+-        mActiveDevice->mFrameAborted = false;
+         mMainSemaphoreAlreadyWaited = false;
+-        mBeginFrameOnceStarted = false;
++        mFramePending = false;
+     }
+     //-------------------------------------------------------------------------
+     void MetalRenderSystem::setScissorTest(bool enabled, const Rect& rect)
