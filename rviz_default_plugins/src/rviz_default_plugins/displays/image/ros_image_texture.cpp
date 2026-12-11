@@ -56,6 +56,7 @@
 #include "rviz_common/uniform_string_stream.hpp"
 
 #include "gpu_image_converter.hpp"
+#include "rviz_default_plugins/displays/latency_log.hpp"
 
 namespace rviz_default_plugins
 {
@@ -329,8 +330,10 @@ bool ROSImageTexture::update()
   }
 
   if (convertOnGpu(image->encoding, data_ptr, data_size)) {
+    logLatency("convert_gpu", image->header.stamp);
     return true;
   }
+  logLatency("convert_cpu", image->header.stamp);
 
   ImageData image_data = setFormatAndNormalizeDataIfNecessary(
     image->encoding, data_ptr, data_size);

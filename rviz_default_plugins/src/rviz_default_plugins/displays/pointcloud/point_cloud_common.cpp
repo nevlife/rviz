@@ -417,7 +417,8 @@ void PointCloudCommon::insertNewClouds(float point_decay_time, const rclcpp::Tim
       }
       cloud_info->cloud_->setRenderMode(mode);
       drawCloud(cloud_info);
-      logLatency("cloud", cloud_info->message_->header.stamp);
+      logLatency(
+        cloud_info->gpu_ ? "cloud_gpu" : "cloud_cpu", cloud_info->message_->header.stamp);
       cloud_info->cloud_->setAlpha(alpha_property_->getFloat(), per_point_alpha);
       cloud_info->cloud_->setDimensions(size, size, size);
       cloud_info->cloud_->setAutoSize(auto_size_);
