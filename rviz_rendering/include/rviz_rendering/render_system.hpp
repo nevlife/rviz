@@ -145,6 +145,9 @@ private:
   void
   detectGlVersion();
 
+  void
+  addPickVertexPrograms();
+
   static RenderSystem * instance_;
 
   // ID for a dummy window of size 1x1, used to keep Ogre happy.

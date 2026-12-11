@@ -39,6 +39,9 @@
 #include <vector>
 
 #include <OgreRenderWindow.h>
+#include <OgrePass.h>
+#include <OgreTechnique.h>
+#include <OgreMaterialManager.h>
 #include <OgreLogManager.h>
 #include <OgreMeshManager.h>
 
@@ -179,9 +182,32 @@ RenderSystem::RenderSystem()
   const auto * render_system = ogre_root_->getRenderSystem();
   if (render_system->getName().find("Metal") != std::string::npos) {
     initializeMetalFixedFunction();
+    addPickVertexPrograms();
   } else if (!render_system->getCapabilities()->hasCapability(Ogre::RSC_FIXED_FUNCTION)) {
     initializeShaderGenerator("glsl");
+    addPickVertexPrograms();
   }
+}
+
+void
+RenderSystem::addPickVertexPrograms()
+{
+  // The pick, black and depth fallbacks of the selection have fragment programs only, which
+  // needs fixed function for the vertices. Without it (GL3Plus, Metal) they get the depth
+  // vertex program, whose outputs those fragment programs accept.
+  Ogre::MaterialPtr material =
+    Ogre::MaterialManager::getSingleton().getByName("rviz/DefaultPickAndDepth");
+  if (!material) {
+    return;
+  }
+  for (Ogre::Technique * technique : material->getTechniques()) {
+    for (Ogre::Pass * pass : technique->getPasses()) {
+      if (!pass->hasVertexProgram()) {
+        pass->setVertexProgram("rviz/glsl120/depth.vert");
+      }
+    }
+  }
+  material->compile();
 }
 
 void
