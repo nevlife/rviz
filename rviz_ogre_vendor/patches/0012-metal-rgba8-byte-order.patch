@@ -1,0 +1,18 @@
+diff -ru a/RenderSystems/Metal/src/OgreMetalTextureManager.mm b/RenderSystems/Metal/src/OgreMetalTextureManager.mm
+--- a/RenderSystems/Metal/src/OgreMetalTextureManager.mm
++++ b/RenderSystems/Metal/src/OgreMetalTextureManager.mm
+@@ -112,6 +112,14 @@
+             return PF_X8R8G8B8;
+         if( format == PF_B8G8R8 )
+             return PF_X8B8G8R8;
++#if OGRE_ENDIAN == OGRE_ENDIAN_LITTLE
++        // These two keep their bytes in the reverse order of the Metal format they would map
++        // to; the formats with the Metal byte order make Ogre convert on upload and read back.
++        if( format == PF_R8G8B8A8 )
++            return PF_A8B8G8R8;
++        if( format == PF_B8G8R8A8 )
++            return PF_A8R8G8B8;
++#endif
+ 
+         if(MetalMappings::getPixelFormat( format, false ) != MTLPixelFormatInvalid)
+             return format;
