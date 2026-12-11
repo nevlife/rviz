@@ -76,6 +76,9 @@ inline uint32_t colorToHandle(Ogre::PixelFormat fmt, uint32_t col)
     handle = col & 0x00ffffff;
   } else if (fmt == Ogre::PF_R8G8B8A8) {
     handle = col >> 8;
+  } else if (fmt == Ogre::PF_A8B8G8R8) {
+    // Bytes R, G, B, A in memory (Metal's RGBA8Unorm).
+    handle = ((col & 0xff) << 16) | (col & 0xff00) | ((col >> 16) & 0xff);
   } else {
     RVIZ_COMMON_LOG_DEBUG_STREAM("Incompatible pixel format [" << fmt << "]");
   }
