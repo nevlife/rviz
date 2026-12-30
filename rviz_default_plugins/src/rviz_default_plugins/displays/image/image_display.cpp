@@ -189,6 +189,9 @@ void ImageDisplay::onInitialize()
 ImageDisplay::~ImageDisplay()
 {
   unsubscribe();
+  if (material_) {
+    Ogre::MaterialManager::getSingleton().remove(material_);
+  }
 }
 
 void ImageDisplay::onEnable()
